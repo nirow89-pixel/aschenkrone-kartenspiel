@@ -1,0 +1,16 @@
+# Screenshots und Testausgaben
+screens/
+test-output/
+*.log
+
+# Abhängigkeiten der Testskripte
+node_modules/
+
+# Betriebssystem / Editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+
+# Archive
+*.zip
