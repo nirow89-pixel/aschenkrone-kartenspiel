@@ -72,6 +72,7 @@
 
   /* ---------- Karten- & Ornament-Helfer ---------- */
   var CORNER_SVG = '<svg class="orn tl" viewBox="0 0 28 28" aria-hidden="true"><path d="M1 26 V5 L5 1 H26" fill="none" stroke="currentColor" stroke-width="1.3"/><path d="M5 20 V7 L7 5 H20" fill="none" stroke="currentColor" stroke-width=".7" opacity=".6"/><path d="M6 6 L10 6 L6 10 Z" fill="currentColor" opacity=".85"/></svg>';
+  var ITEM_ART = /^(eq_|aschenklinge$|aschenschild$|glutphiole$|kronenring$|nebeltrank$|waldphiole$|brot$|wein$|muenze$|schriftrolle$)/;
   var ORN4 = '<span class="ornw">' + CORNER_SVG + CORNER_SVG.replace('tl', 'tr') + CORNER_SVG.replace('tl', 'bl') + CORNER_SVG.replace('tl', 'br') + '</span>';
 
   var TICO = {
@@ -113,7 +114,8 @@
 
     var h = '<div class="' + cls + '" ' + (opts.attrs || '') + '>';
     h += '<div class="cf">' + ORN4;
-    h += '<div class="art"><img src="' + img(artName) + '" alt="' + esc(b.name) + '"></div>';
+    if (ITEM_ART.test(artName)) h += '<div class="art itemart"><img class="bg" src="' + img(artName) + '" alt=""><img src="' + img(artName) + '" alt="' + esc(b.name) + '"></div>';
+    else h += '<div class="art"><img src="' + img(artName) + '" alt="' + esc(b.name) + '"></div>';
     h += '<div class="cost' + (taxed ? ' taxc' : '') + '" title="Aschekosten">' + cost + '</div>';
     if (inst.lvl) h += '<div class="lv" title="Aufgewertet">★</div>';
     if (taxed) h += '<div class="tax">+1 Asche</div>';
