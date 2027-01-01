@@ -1047,7 +1047,7 @@
         var mObj = MARKS.filter(function (x) { return x.id === App.ui.pin; })[0];
         var dBox = document.querySelector('.panel.detail');
         if (mObj && dBox) {
-          dBox.innerHTML = ORN4 + detailHtml(mObj);
+          dBox.innerHTML = detailHtml(mObj);
           document.querySelectorAll('.mk.sel').forEach(function (x) { x.classList.remove('sel'); });
           mkEl.classList.add('sel');
         }
