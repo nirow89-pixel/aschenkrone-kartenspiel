@@ -1,54 +1,88 @@
-/* Lauf-Logik (Pfad, Händler, Belohnung, Meta). Kein DOM. */
+/* Lauf-Logik (Pfad, 2 Händler, 2 Ereignisse, Deckbau, Belohnung, Meta). Kein DOM. */
 (function (G) {
   'use strict';
   var D = G.AKDATA, C = D.CARDS, E = G.AKENGINE;
   var Gm = {};
-  Gm.META_KEY = 'ak-kartentest-v1';
+  Gm.META_KEY = 'ak-kartenspiel-v2';
 
-  Gm.newMeta = function () { return { cards: [], gold: 0, will: 0, paths: 0, wins: 0 }; };
+  Gm.newMeta = function () { return { cards: [], gold: 0, hp: 0, paths: 0, wins: 0, prefs: { speed: 'normal', tooltips: true } }; };
   function R(run) { return run.rand(); }
   function mk(run, id, lvl) { return { uid: 'c' + (run.uidn++), id: id, lvl: lvl || 0 }; }
   Gm.mkCard = mk;
 
   Gm.newRun = function (heroId, name, meta, seed) {
-    var h = D.HEROES[heroId];
-    var run = { heroId: heroId, name: name || 'Namenlos', seed: seed, rs: seed, uidn: 1, gold: D.START_GOLD + (meta.gold || 0), will: h.will + (meta.will || 0), deck: [], step: 0, ruf: { krone: 0, rat: 0 }, boss: 'harn', shop: [], reward: null, result: null, fights: [], takeaway: null, eventPick: null };
-    run.rand = E.rng(seed);
+    var h = D.HEROES[heroId] || D.HEROES.nebelwanderer;
+    var run = {
+      heroId: h.id, name: name || 'Namenlos', seed: seed || 1, rs: seed || 1, uidn: 1,
+      gold: D.START_GOLD + (meta.gold || 0),
+      hp: h.hp + (meta.hp || 0),
+      startWill: h.startWill || 3,
+      deck: [], step: 0, shops: {}, reward: null, result: null,
+      fights: [], eventsDone: {}, lastLoc: {}, metaDone: false, metaText: ''
+    };
+    run.rand = E.rng(run.seed);
     Object.keys(h.deck).forEach(function (id) { for (var i = 0; i < h.deck[id]; i++) run.deck.push(mk(run, id)); });
-    (meta.cards || []).forEach(function (id) { run.deck.push(mk(run, id)); });
-    run.shop = Gm.makeShop(run);
+    (meta.cards || []).forEach(function (id) { if (C[id]) run.deck.push(mk(run, id)); });
+    run.shops.maera = Gm.makeShop(run, 'maera');
+    run.shops.branna = Gm.makeShop(run, 'branna');
     return run;
   };
-  Gm.restore = function (run) { run.rand = E.rng((run.rs || 1) + run.uidn * 7919); return run; };
+  Gm.restore = function (run) { run.rand = E.rng((run.rs || 1) + (run.uidn || 1) * 7919); return run; };
 
   function weighted(run, ids, wfn) {
     var tot = 0; ids.forEach(function (id) { tot += wfn(id); });
-    var x = R(run) * tot, i; for (i = 0; i < ids.length; i++) { x -= wfn(ids[i]); if (x <= 0) return ids[i]; }
+    var x = R(run) * tot, i;
+    for (i = 0; i < ids.length; i++) { x -= wfn(ids[i]); if (x <= 0) return ids[i]; }
     return ids[ids.length - 1];
   }
   function poolIds() { return Object.keys(C).filter(function (id) { return C[id].pool; }); }
-  Gm.draftOffer = function (run, n, weights) {
+
+  Gm.draftOffer = function (run, n, weights, shopCfg) {
     var pool = poolIds(), out = [], guard = 0;
-    while (out.length < n && guard++ < 200) {
-      var id = weighted(run, pool, function (i) { return (weights[C[i].rar] || 0.1) * (D.HEROES[run.heroId].facs.indexOf(C[i].fac) >= 0 || C[i].fac === 'n' ? 1.4 : 1); });
+    var hFacs = (D.HEROES[run.heroId] || D.HEROES.nebelwanderer).facs;
+    while (out.length < n && guard++ < 300) {
+      var id = weighted(run, pool, function (i) {
+        var b = C[i], w = weights[b.rar] || 0.1;
+        if (hFacs.indexOf(b.fac) >= 0 || b.fac === 'n') w *= 1.5;
+        if (shopCfg && shopCfg.facs && shopCfg.facs.indexOf(b.fac) >= 0) w *= 1.8;
+        if (shopCfg && shopCfg.equipBias && b.type === 'ausruestung') w *= 2.4;
+        if (b.rar === 4 && run.deck.some(function (c) { return c.id === i; })) w = 0.01;
+        return w;
+      });
       if (out.indexOf(id) < 0) out.push(id);
     }
     return out;
   };
-  Gm.makeShop = function (run) { return Gm.draftOffer(run, 5, { 1: 5, 2: 3, 3: 1.2 }).map(function (id) { return { id: id, sold: false }; }); };
-  Gm.price = function (id) { return D.PRICE[C[id].rar]; };
-  Gm.sellPrice = function (inst) { return Math.max(1, Math.floor(D.PRICE[C[inst.id].rar] / 2)) + (inst.lvl ? 2 : 0); };
-  Gm.upCost = function (inst) { return D.UPCOST[C[inst.id].rar]; };
-  Gm.buy = function (run, idx) {
-    var w = run.shop[idx]; if (!w || w.sold) return { ok: false, why: 'Nicht mehr da.' };
+
+  Gm.makeShop = function (run, shopId) {
+    var cfg = D.SHOPS[shopId] || D.SHOPS.maera;
+    return Gm.draftOffer(run, 6, { 1: 5, 2: 3.5, 3: 1.5, 4: 0.4 }, cfg).map(function (id) { return { id: id, sold: false }; });
+  };
+
+  Gm.price = function (id) { return D.PRICE[C[id].rar] || 9; };
+  Gm.sellPrice = function (inst) { return Math.max(1, Math.floor(Gm.price(inst.id) / 2)) + (inst.lvl ? 2 : 0); };
+  Gm.upCost = function (inst) { return D.UPCOST[C[inst.id].rar] || 10; };
+
+  Gm.buy = function (run, shopId, idx) {
+    var arr = run.shops[shopId];
+    var w = arr && arr[idx]; if (!w || w.sold) return { ok: false, why: 'Nicht mehr da.' };
+    if (C[w.id].rar === 4 && run.deck.some(function (c) { return c.id === w.id; })) return { ok: false, why: 'Legendäre Karten sind auf 1 Kopie begrenzt.' };
     var p = Gm.price(w.id); if (run.gold < p) return { ok: false, why: 'Zu wenig Gold.' };
     run.gold -= p; w.sold = true; run.deck.push(mk(run, w.id)); return { ok: true, price: p };
   };
+
   Gm.sell = function (run, uid) {
-    if (run.deck.length <= 15) return { ok: false, why: 'Mindestens 15 Karten müsst ihr behalten.' };
+    if (run.deck.length <= 20) return { ok: false, why: 'Mindestens 20 Karten müssen im Stapel bleiben.' };
     var i = run.deck.findIndex(function (c) { return c.uid === uid; }); if (i < 0) return { ok: false, why: 'Unbekannte Karte.' };
     var p = Gm.sellPrice(run.deck[i]); run.gold += p; run.deck.splice(i, 1); return { ok: true, price: p };
   };
+
+  Gm.removeCard = function (run, uid) {
+    if (run.deck.length <= 20) return { ok: false, why: 'Mindestens 20 Karten müssen im Stapel bleiben.' };
+    var i = run.deck.findIndex(function (c) { return c.uid === uid; }); if (i < 0) return { ok: false, why: 'Unbekannte Karte.' };
+    run.deck.splice(i, 1); return { ok: true };
+  };
+
   Gm.upgrade = function (run, uid) {
     var c = run.deck.filter(function (x) { return x.uid === uid; })[0]; if (!c) return { ok: false, why: 'Unbekannte Karte.' };
     if (c.lvl) return { ok: false, why: 'Schon aufgewertet.' };
@@ -58,24 +92,53 @@
 
   Gm.currentStep = function (run) { return D.STEPS[run.step] || null; };
   Gm.enemyFor = function (run) {
-    var s = Gm.currentStep(run); if (!s) return null;
-    return D.ENEMIES[s.id === 'boss' ? run.boss : s.enemy];
+    var s = Gm.currentStep(run); if (!s || !s.enemy) return null;
+    return D.ENEMIES[s.enemy];
   };
-  Gm.applyEvent = function (run, choice) {
-    var ch = D.EVENT.choices.filter(function (c) { return c.id === choice; })[0];
+
+  Gm.pickLocIdx = function (run, locKey) {
+    var list = D.LOCATIONS[locKey] || D.LOCATIONS.unterorten;
+    var prev = run.lastLoc && run.lastLoc[locKey];
+    var idx = Math.floor(R(run) * list.length);
+    if (list.length > 1 && idx === prev) idx = (idx + 1) % list.length;
+    if (!run.lastLoc) run.lastLoc = {};
+    run.lastLoc[locKey] = idx;
+    return idx;
+  };
+
+  Gm.applyEvent = function (run, eventId, choiceId) {
+    var ev = D.EVENTS[eventId]; if (!ev) return null;
+    var ch = ev.choices.filter(function (c) { return c.id === choiceId; })[0];
     if (!ch) return null;
-    run.eventPick = choice; run.boss = ch.boss;
-    if (choice === 'harn') { run.ruf.krone++; run.ruf.rat--; run.deck.push(mk(run, 'koenigsring')); }
-    if (choice === 'tamsin') { run.ruf.rat++; run.ruf.krone--; run.deck.push(mk(run, 'tamsin')); }
-    if (choice === 'allein') { run.gold += 12; }
-    run.step = 1; return ch;
+    run.eventsDone[eventId] = choiceId;
+    if (eventId === 'wolf_am_pfad') {
+      if (choiceId === 'krone') { run.deck.push(mk(run, 'streitkolben')); run.gold += 5; }
+      if (choiceId === 'rat') { run.deck.push(mk(run, 'brot_dach')); run.deck.push(mk(run, 'waldhueter')); }
+      if (choiceId === 'allein') { run.gold += 14; }
+    } else if (eventId === 'wegkreuz') {
+      if (choiceId === 'schmiede') { run.deck.push(mk(run, 'glutring')); run.gold += 6; }
+      if (choiceId === 'tempel') { run.deck.push(mk(run, 'geweihtes_licht')); run.hp += 2; }
+      if (choiceId === 'pakt') { run.deck.push(mk(run, 'hauch_verfalls')); run.gold += 12; }
+    }
+    var cur = Gm.currentStep(run);
+    if (cur && cur.kind === 'event' && cur.eventId === eventId) run.step++;
+    return ch;
   };
+
   Gm.winFight = function (run) {
     var en = Gm.enemyFor(run), s = Gm.currentStep(run);
     run.gold += en.gold; run.fights.push(en.id);
-    var last = s.id === 'boss';
-    if (last) { run.result = 'win'; run.reward = Gm.draftOffer(run, 3, { 1: 0, 2: 4, 3: 3 }); }
-    else { run.reward = Gm.draftOffer(run, 3, s.id === 'fight1' ? { 1: 6, 2: 3, 3: 0.4 } : { 1: 3, 2: 4, 3: 1.5 }); }
+    var last = s.kind === 'boss';
+    if (last) { run.result = 'win'; run.reward = Gm.draftOffer(run, 3, { 1: 0, 2: 3, 3: 4, 4: 2 }); }
+    else {
+      var w = run.fights.length <= 2 ? { 1: 5, 2: 3, 3: 0.7, 4: 0.1 } : { 1: 2, 2: 4, 3: 2.5, 4: 0.6 };
+      run.reward = Gm.draftOffer(run, 3, w);
+    }
+    // Händler-Angebot nach halbem Pfad auffrischen
+    if (run.fights.length === 4) {
+      run.shops.maera = Gm.makeShop(run, 'maera');
+      run.shops.branna = Gm.makeShop(run, 'branna');
+    }
     run.step++;
     return { gold: en.gold, last: last };
   };
@@ -85,57 +148,76 @@
   Gm.metaOptions = function (run) {
     var opts = [];
     if (run.result === 'win') {
-      var c = Gm.draftOffer(run, 2, { 1: 4, 2: 3, 3: 0.5 });
+      var c = Gm.draftOffer(run, 2, { 1: 2, 2: 4, 3: 2, 4: 0.5 });
       opts.push({ kind: 'card', id: c[0], text: 'Eine Karte mitnehmen: ' + C[c[0]].name });
       opts.push({ kind: 'gold', n: 6, text: '+6 Startgold bei jedem neuen Pfad' });
-      opts.push({ kind: 'will', n: 2, text: '+2 Wille bei jedem neuen Pfad' });
+      opts.push({ kind: 'hp', n: 2, text: '+2 Leben bei jedem neuen Pfad' });
     } else {
       opts.push({ kind: 'gold', n: 2, text: 'Trostpreis: +2 Startgold bei jedem neuen Pfad' });
     }
     return opts;
   };
+
   Gm.applyMeta = function (meta, opt, run) {
     meta.paths++; if (run.result === 'win') meta.wins++;
     if (opt.kind === 'card') { meta.cards = (meta.cards || []).concat([opt.id]).slice(-3); }
     if (opt.kind === 'gold') meta.gold = Math.min(20, (meta.gold || 0) + opt.n);
-    if (opt.kind === 'will') meta.will = Math.min(8, (meta.will || 0) + opt.n);
+    if (opt.kind === 'hp') meta.hp = Math.min(8, (meta.hp || 0) + opt.n);
   };
 
   /* Für Tests: kompletter Lauf mit Bot */
-  Gm.simRun = function (heroId, seed, log) {
+  Gm.simRun = function (heroId, seed) {
     var meta = Gm.newMeta(), run = Gm.newRun(heroId, 'Bot', meta, seed), res = { fights: [], result: null };
-    // Händler: Karten der stehenden Fraktionen kaufen, sonst neutrale; danach aufwerten
-    var guard = 0;
-    while (guard++ < 30) {
-      var stand = E.standing(run.deck, D.HEROES[heroId].facs), bought = false, best = -1, bi = -1;
-      run.shop.forEach(function (w, i) { if (w.sold) return; var b = C[w.id]; if (run.gold < Gm.price(w.id)) return; var sc = b.rar * 2 + (stand.indexOf(b.fac) >= 0 ? 3 : (b.fac === 'n' ? 1 : -3)) + (b.type === 'person' ? 1 : 0); if (sc > best && sc > 2) { best = sc; bi = i; } });
-      if (bi >= 0) { Gm.buy(run, bi); bought = true; }
-      if (!bought) break;
+    var h = D.HEROES[heroId];
+    function visitShop(shopId) {
+      var guard = 0;
+      while (guard++ < 15) {
+        var stand = E.standing(run.deck, h.facs), best = -1, bi = -1;
+        run.shops[shopId].forEach(function (w, i) {
+          if (w.sold) return; var b = C[w.id]; if (run.gold < Gm.price(w.id)) return;
+          var sc = b.rar * 2 + (stand.indexOf(b.fac) >= 0 ? 3 : (b.fac === 'n' ? 1 : -3)) + (b.type === 'person' ? 1 : 0);
+          if (sc > best && sc > 2) { best = sc; bi = i; }
+        });
+        if (bi >= 0) Gm.buy(run, shopId, bi); else break;
+      }
+      var cand = run.deck.filter(function (c) { return !c.lvl && C[c.id].type === 'person'; }).sort(function (a, b) { return C[b.id].rar - C[a.id].rar; });
+      for (var q = 0; q < cand.length; q++) { if (run.gold >= Gm.upCost(cand[q]) && C[cand[q].id].rar >= 2) Gm.upgrade(run, cand[q].uid); }
     }
-    // Aufwerten: beste Person mit hoher Seltenheit
-    var cand = run.deck.filter(function (c) { return !c.lvl && C[c.id].type === 'person'; }).sort(function (a, b) { return C[b.id].rar - C[a.id].rar || (C[b.id].atk + C[b.id].def) - (C[a.id].atk + C[a.id].def); });
-    for (var q = 0; q < cand.length; q++) { if (run.gold >= Gm.upCost(cand[q]) && C[cand[q].id].rar >= 2) { Gm.upgrade(run, cand[q].uid); } }
-    // Ereignis
-    Gm.applyEvent(run, log && log.event || ['harn', 'tamsin', 'allein'][Math.floor(R(run) * 3)]);
-    while (run.step < 4 && !run.result) {
-      var en = Gm.enemyFor(run), h = D.HEROES[heroId];
-      var sim = E.simulate({ seed: Math.floor(R(run) * 1e9) + 1, playerName: 'Bot', playerWill: run.will, playerDeck: run.deck, pref: h.facs, enemyName: en.name, enemyWill: en.will, enemyDeck: deckOf(en), aggr: en.aggr, talent: h.id === 'ascheadel' ? 'erbe' : 'wegkunde' });
-      res.fights.push({ en: en.id, over: sim.over, turns: sim.turns, pWill: sim.pWill });
-      if (sim.over !== 'win') { Gm.loseFight(run); res.result = 'lose'; break; }
-      Gm.winFight(run);
-      // Belohnung: beste Karte nach Passung
-      var st2 = E.standing(run.deck, h.facs), pick = null, bs = -99;
-      (run.reward || []).forEach(function (id) { var b = C[id]; var sc = b.rar * 2 + (st2.indexOf(b.fac) >= 0 ? 3 : (b.fac === 'n' ? 0.5 : -4)) + (b.type === 'person' ? 1 : 0); if (sc > bs) { bs = sc; pick = id; } });
-      if (bs < 1) pick = null;
-      if (run.result !== 'win') { Gm.pickReward(run, pick); } 
+    visitShop('maera');
+    while (run.step < D.STEPS.length && !run.result) {
+      var step = Gm.currentStep(run);
+      if (step.kind === 'event') {
+        var ev = D.EVENTS[step.eventId];
+        Gm.applyEvent(run, step.eventId, ev.choices[Math.floor(R(run) * ev.choices.length)].id);
+        if (step.eventId === 'wegkreuz') { visitShop('branna'); visitShop('maera'); }
+        continue;
+      }
+      var en = Gm.enemyFor(run);
+      var edeck = [], u = 1;
+      Object.keys(en.deck).forEach(function (id) { for (var q = 0; q < en.deck[id]; q++) edeck.push({ uid: 'e' + (u++), id: id, lvl: 0 }); });
+      var c = E.simCombat({
+        seed: seed * 97 + run.step * 13 + 7,
+        playerName: run.name, playerHp: run.hp, playerWill: run.startWill, playerDeck: run.deck, pref: h.facs, talent: h.talent,
+        enemyName: en.name, enemyHp: en.hp, enemyDeck: edeck, aggr: en.aggr,
+        locKey: en.loc, locIdx: Gm.pickLocIdx(run, en.loc), extraWin: en.extraWin || null
+      });
+      res.fights.push({ enemy: en.id, r: c.result, t: c.turn, hp: c.hp });
+      if (c.result === 'win') {
+        Gm.winFight(run);
+        if (run.reward && run.reward.length) {
+          var stand2 = E.standing(run.deck, h.facs);
+          var pick = run.reward.slice().sort(function (a, b) {
+            return ((stand2.indexOf(C[b].fac) >= 0 ? 3 : 0) + C[b].rar) - ((stand2.indexOf(C[a].fac) >= 0 ? 3 : 0) + C[a].rar);
+          })[0];
+          Gm.pickReward(run, pick); if (run.fights.length === 6) { visitShop('branna'); visitShop('maera'); }
+        }
+      } else {
+        Gm.loseFight(run);
+      }
     }
-    if (run.result === 'win') res.result = 'win';
-    res.gold = run.gold; res.deck = run.deck.length;
+    res.result = run.result;
     return res;
   };
-  function deckOf(en) { var out = [], n = 0; Object.keys(en.deck).forEach(function (id) { for (var i = 0; i < en.deck[id]; i++) out.push({ uid: 'x' + (n++), id: id, lvl: 0 }); }); return out; }
-  Gm.enemyDeck = deckOf;
 
   G.AKGAME = Gm;
-  if (typeof module !== 'undefined') module.exports = Gm;
-})(typeof window !== 'undefined' ? window : globalThis);
+})(typeof window !== 'undefined' ? window : global);
