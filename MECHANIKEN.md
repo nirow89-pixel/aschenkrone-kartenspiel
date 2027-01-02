@@ -8,7 +8,7 @@ Stand: 1. Januar 2027 (umgesetzt in der spielbaren Vollversion).
 |---|---|---|---|
 | **Leben** | Held 28, Gegner 14–20 | ≥ 0 | Einzige Standardsiegbedingung: Wer das Leben des Gegners auf 0 bringt, gewinnt. |
 | **Wille** | 3 (Tempelwächter 4) | 0–5 | Geistiger Widerstand gegen Verführung, Betörung, Wankelmut (Stärke 3) und Seelenbann (Stärke 4). Steigt zu Beginn des eigenen Zuges um +1. **Preis** senkt den eigenen Willen (kein Leben). |
-| **Korruption** | 0 | 0–6 | Verderbniszähler einer Seite. Ab **3** erhält jede eigene Person +1 extra Verfall (max. 2/Zug). Bei **6** verliert die Seite zu Zugbeginn 2 Leben und sinkt auf 4. |
+| **Korruption** | 0 | 0–6 | Verderbniszähler einer Seite. Ab **3** erhält jedes eigene Wesen +1 extra Verfall (max. 2/Zug). Bei **6** verliert die Seite zu Zugbeginn 2 Leben und sinkt auf 4. |
 | **Asche** | 0 → +1/Zug | 0–8 | Bezahlressource. Eure zwei häufigsten Fraktionen im Stapel stehen frei; Karten einer dritten Fraktion kosten +1 Asche (Neutral zählt nicht). |
 
 **Seltene Zusatzsiegbedingungen:** Nur auf besonderen Kämpfen (im Gebiet I bei Boss **Morhild Aschgebein**: fällt ihr 2/7-Bannfest-Grabwächter ODER sinkt ihr Leben auf 0, gewinnt ihr sofort).
@@ -31,8 +31,18 @@ Stand: 1. Januar 2027 (umgesetzt in der spielbaren Vollversion).
 
 - **8 Basis-Schlüsselwörter:** `Vorgriff` (Erstschlag), `Schweben` (nur von Schweben/Fernsicht blockbar), `Wacht` (beim Angreifen nicht erschöpft), `Durchbruch` (Überschussschaden auf Leben), `Zehrung` (Lebensraub), `Aufbruch` (sofort angreifen), `Wiederkehr` (kehrt 1× erschöpft mit 1 Stand zurück), `Rudel` (+1/+0 je anderem Rudel-Tier).
 - **Schutz & Kampfzusätze:** `Fernsicht` (blockt Schweben), `Bannfest` (nicht anzuzielen), `Unantastbar` (fällt nicht durch Schaden), `Letztes Wort` (Tod-Auslöser).
-- **Ausrüstung (`ausruestung`):** Wird auf die eigene Ausrüstungsleiste gespielt und gegen `Ausrüsten X` an eine eigene Person angelegt oder für dieselben Kosten umgerüstet (`Umrüsten`). Fällt der Träger, fällt die Ausrüstung ab und bleibt frei liegen.
+- **Ausrüstung (`ausruestung`):** Wird auf die eigene Ausrüstungsleiste gespielt und gegen `Ausrüsten X` an ein eigenes Wesen angelegt oder für dieselben Kosten umgerüstet (`Umrüsten`). Fällt der Träger, fällt die Ausrüstung ab und bleibt frei liegen.
 - **Ortswirkungen:** Es gibt keine Ortskarten mehr. Jeder Kampfplatz hat 2–4 Varianten, die immer für beide Seiten gelten — darunter bezahlte, einmal pro Zug auslösbare Ortswirkungen im Kampf-HUD.
+
+## 3a. Kartentypen & Zeitregeln (MTG-artig)
+
+- **Wesen** (Kartentyp, intern `person`): nur im eigenen Zug in einer **Hauptphase** spielbar.
+- **Große Zauber:** *Zeichen*, *Bann* und *Ausrüstung* (inkl. Anlegen/Umrüsten) — nur im eigenen Zug in einer Hauptphase.
+- **Schnelle Zauber:** *Gerüchte* — jederzeit spielbar, auch im gegnerischen Zug.
+- **Phasen werden manuell beendet:** Hauptphase → „Phase beenden › Angriff“ → Angriffsphase (Angreifer wählen, „Angriff bestätigen“ oder ohne Angriff weiter) → zweite Hauptphase → „Zug beenden“. Es gibt keinen automatischen Wechsel aus einer Phase, in der ihr noch handeln könnt.
+- **Reaktionsfenster im Gegnerzug:** Nach jeder vom Gegner gespielten Karte, nach der Angreifer-Erklärung und nach dem Blocken vor dem Kampfschaden hält das Spiel mit „Reagieren? / Weiter“ an — aber nur, wenn ihr einen spielbaren schnellen Zauber auf der Hand habt; sonst läuft es ohne Pause weiter.
+- Die Gegner-KI folgt denselben Zeitregeln.
+- Jede Zauberkarte ist als **Schnell** oder **Groß** markiert; Überfahren/Antippen zeigt die Erklärung.
 
 ## 4. Verfall (Stufen 0–4) & Seelenbann
 
@@ -41,5 +51,5 @@ Stand: 1. Januar 2027 (umgesetzt in der spielbaren Vollversion).
 - **Stufe 2 · Rissig:** +2/−1 (min. 1 Stand), `Wort`/`Rückhalt`/`Geleit` ruhen, keine Stand-Boni.
 - **Stufe 3 · Verrottet:** +3/−2, wird Untoter (Nekromanten/Verderbnis), erhält `Durchbruch` & `Wiederkehr`. Ursprünglicher Kontrolleur verliert 1 Leben und erhält +1 Korruption. Verursacht ein Gegner Stufe 3, übernimmt er die Kontrolle (max. 1 übernommener Verfall-Soldat gleichzeitig).
 - **Stufe 4 · Gebein:** +4/−3, verliert Verfall-Wiederkehr. Weiterer Verfall = **Zerfall** (Karte geht auf den Ablagestapel des Besitzers, Kontrolleur verliert 1 Leben).
-- **Aufhalten:** Einmal pro Zug kann der Kontrolleur 1 Asche zahlen, um den automatischen Grabsold-Verfall einer eigenen Person auszusetzen.
+- **Aufhalten:** Einmal pro Zug kann der Kontrolleur 1 Asche zahlen, um den automatischen Grabsold-Verfall einer eigenen Wesen auszusetzen.
 - **Seelenbann (Stärke 4):** Übernimmt einen gegnerischen erwachsenen Menschen (Druck ≤ 3, Verfall 0) für 1 Zug (Stufe I), vertiefbar im nächsten Zug für 1 Asche auf Stufe II (+1/−1, 1 weiterer Zug, Bildwechsel).

@@ -424,8 +424,8 @@
           if (Td) { Td.ta = (Td.ta || 0) + v; Td.td = (Td.td || 0) + rv(f[2], ctx); log(st, C[Td.id].name + ' erhält ' + v + ' Druck bis Zugende.'); }
           break;
         }
-        case 'buffAll': s.board.forEach(function (i) { i.ba = (i.ba || 0) + v; i.bd = (i.bd || 0) + rv(f[2], ctx); }); log(st, s.name + ': Personen +' + v + '/+' + rv(f[2], ctx) + '.'); break;
-        case 'tempBuffAll': s.board.forEach(function (i) { i.ta = (i.ta || 0) + v; i.td = (i.td || 0) + rv(f[2], ctx); }); log(st, s.name + ': Personen +' + v + '/+' + rv(f[2], ctx) + ' bis Zugende.'); break;
+        case 'buffAll': s.board.forEach(function (i) { i.ba = (i.ba || 0) + v; i.bd = (i.bd || 0) + rv(f[2], ctx); }); log(st, s.name + ': Wesen +' + v + '/+' + rv(f[2], ctx) + '.'); break;
+        case 'tempBuffAll': s.board.forEach(function (i) { i.ta = (i.ta || 0) + v; i.td = (i.td || 0) + rv(f[2], ctx); }); log(st, s.name + ': Wesen +' + v + '/+' + rv(f[2], ctx) + ' bis Zugende.'); break;
         case 'buffSelf': if (ctx.inst) { ctx.inst.ba = (ctx.inst.ba || 0) + v; ctx.inst.bd = (ctx.inst.bd || 0) + rv(f[2], ctx); log(st, C[ctx.inst.id].name + ' wächst (+' + v + '/+' + rv(f[2], ctx) + ').'); } break;
         case 'debt': o.debt += v; log(st, o.name + ' erhält Schuld ' + v + ' (jetzt ' + o.debt + ').'); break;
         case 'debtOrDraw': if (o.debt > 0) { draw(st, k, v); log(st, s.name + ' zieht ' + v + ' Karte (Schuld).'); } else { o.debt += v; log(st, o.name + ' erhält Schuld ' + v + '.'); } break;
@@ -511,7 +511,7 @@
           var Tvf = ctx.tgt, maxAtk = v || 3, strV = rv(f[2], ctx) || 3;
           if (!Tvf || !isAdultMindTarget(Tvf)) { log(st, 'Verführung wirkt nur auf erwachsene Menschen/Dämonen.'); break; }
           if (E.stat(Tvf, o, st).atk > maxAtk) { log(st, C[Tvf.id].name + ' hat zu viel Druck für Verführung.'); break; }
-          if (s.board.length >= BOARD_MAX) { log(st, 'Kein freier Personenplatz für Verführung.'); break; }
+          if (s.board.length >= BOARD_MAX) { log(st, 'Kein freier Wesenplatz für Verführung.'); break; }
           if (o.will >= strV) { log(st, o.name + ' widersteht Verführung (Wille ' + o.will + ' ≥ ' + strV + ').'); break; }
           o.will = Math.max(0, o.will - 1);
           o.board.splice(o.board.indexOf(Tvf), 1);
@@ -575,14 +575,30 @@
     return [];
   };
 
+  /* Zeitregeln (MTG-artig): Gerüchte sind schnelle Zauber (jederzeit), alles andere ist langsam. */
+  E.isFast = function (inst) { return C[inst.id].type === 'geruecht'; };
+  E.speedLabel = function (inst) {
+    var t = C[inst.id].type;
+    if (t === 'person') return '';
+    return E.isFast(inst) ? 'Schneller Zauber' : 'Großer Zauber';
+  };
+  E.timingOk = function (st, k, inst) {
+    if (E.isFast(inst)) return { ok: true };
+    if (st.active !== k) return { ok: false, why: 'Nur im eigenen Zug spielbar (großer Zauber / Wesen / Ausrüstung).' };
+    if (st.phase !== 'main' && st.phase !== 'main2') return { ok: false, why: 'Nur in der Hauptphase spielbar.' };
+    return { ok: true };
+  };
+
   E.canPlay = function (st, k, inst) {
     var s = st[k], b = C[inst.id];
     if (st.over) return { ok: false, why: 'Kampf beendet.' };
+    var tm = E.timingOk(st, k, inst);
+    if (!tm.ok) return tm;
     var cost = E.costOf(st, k, inst);
     if (s.ash < cost) return { ok: false, why: 'Braucht ' + cost + ' Asche.' };
-    if (b.type === 'person' && s.board.length >= BOARD_MAX) return { ok: false, why: 'Max. 6 Personen auf dem Feld.' };
+    if (b.type === 'person' && s.board.length >= BOARD_MAX) return { ok: false, why: 'Max. 6 Wesen auf dem Feld.' };
     var tgts = E.validTargets(st, k, inst);
-    if (b.tgt === 'own' && !tgts.length) return { ok: false, why: 'Braucht eine eigene Person.' };
+    if (b.tgt === 'own' && !tgts.length) return { ok: false, why: 'Braucht ein eigenes Wesen.' };
     if ((b.id === 'seelenbann_card' || b.id === 'zwietracht' || b.id === 'laeuterung' || b.id === 'kussphiole' || b.id === 'suesses_gift' || b.id === 'hauch_verfalls') && !tgts.length) {
       return { ok: false, why: 'Kein gültiges Ziel.' };
     }
@@ -645,6 +661,7 @@
     var u = s.board.filter(function (x) { return x.uid === unitUid; })[0];
     if (!eq || !u) return { ok: false, why: 'Ausrüstung oder Träger fehlt.' };
     if (eq.bearer === u.uid) return { ok: false, why: 'Bereits dort angelegt.' };
+    if (st.active !== k || (st.phase !== 'main' && st.phase !== 'main2')) return { ok: false, why: 'Ausrüstung nur in der eigenen Hauptphase anlegen.' };
     var cost = E.stat(eq).eqCost;
     if (s.ash < cost) return { ok: false, why: 'Ausrüsten kostet ' + cost + ' Asche.' };
     s.ash -= cost;
@@ -786,7 +803,7 @@
   E.endTurn = function (st, k) {
     var s = st[k], o = st[opp(k)];
     st.phase = 'end';
-    // Verführte Personen kehren erschöpft zurück
+    // Verführte Wesen kehren erschöpft zurück
     s.board.slice().forEach(function (i) {
       if (i.seducedReturn) {
         var retSide = st[i.seducedReturn];

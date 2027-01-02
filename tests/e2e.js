@@ -174,7 +174,8 @@ async function testMobileViewport(browser, errs) {
   await page.click('.eq-under[data-uid="meq1"]', { position: { x: 60, y: 6 } });
   const isFanned = await page.locator('.unit-stack.fanned').count();
   if (isFanned !== 1) throw new Error('Mobil: Tap auf Ausrüstung hat nicht aufgefächert');
-  // Tap auf Einheit markiert sie als Angreifer
+  // Tap auf Einheit markiert sie als Angreifer (erst in die Angriffsphase wechseln)
+  await page.click('[data-act="nextphase"]');
   await page.click('.field.p [data-uid="mu1"]');
   const atkSel = await page.locator('.field.p .card.atk-sel').count();
   if (atkSel !== 1) throw new Error('Mobil: Tap auf Kreatur hat Angriff nicht aktiviert');
@@ -258,3 +259,212 @@ async function playFullRunInBrowser(page, originId, takeShots) {
   if (errs.length) { console.error('FEHLER:', errs); process.exit(1); }
   console.log('E2E OK: 0 Konsolenfehler, Klick-Pin, Drag/Dblclick/Feld-Play, Ausrüstung unter Trägern, Block-SVG-Pfeile, Effekte & Mobil-Viewport bestanden.');
 })();
+
+/* ---- Layout-Lauf: Vollbild, Ablage, Orts-Medaillon, Schlüsselwort-Tooltip, „frisch“ einmal, Seitenleiste ---- */
+(async () => {
+  const b = await chromium.launch({ executablePath: '/usr/bin/google-chrome' });
+  const errs = [];
+  async function setup(vp, touch) {
+    const page = await b.newPage({ viewport: vp, hasTouch: !!touch });
+    page.on('console', m => { if (m.type() === 'error') errs.push(m.text()); });
+    page.on('pageerror', e => errs.push(e.message));
+    await page.goto('file://' + path.join(ROOT, 'index.html'));
+    await page.evaluate(() => localStorage.clear());
+    await page.reload();
+    return page;
+  }
+  // Startmenü: Vollbild-Schalter vorhanden, Klick ohne Fehler
+  const menu = await setup({ width: 1920, height: 1080 });
+  if (!(await menu.locator('.rail [data-act="fullscreen"]').count())) throw new Error('Vollbild-Schalter fehlt im Startmenü');
+  await menu.click('.rail [data-act="fullscreen"]');
+  await menu.waitForTimeout(300);
+  await menu.evaluate(() => { const ex = document.exitFullscreen; if (document.fullscreenElement && ex) return ex.call(document); });
+  await menu.click('[data-act="ovl"][data-o="settings"]');
+  if (!(await menu.locator('.modal [data-act="fullscreen"]').count())) throw new Error('Vollbild-Schalter fehlt in den Optionen');
+  await menu.keyboard.press('Escape');
+  // Seitenleisten-Navigation funktioniert (Regeln öffnen)
+  await menu.click('.rail [data-act="ovl"][data-o="rules"]');
+  if (!(await menu.locator('.modal').count())) throw new Error('Seitenleiste: Regeln öffnen fehlgeschlagen');
+  await menu.close();
+
+  for (const cfg of [{ vp: { width: 1920, height: 1080 }, touch: false, tag: '1920' }, { vp: { width: 412, height: 915 }, touch: true, tag: '412' }]) {
+    const page = await setup(cfg.vp, cfg.touch);
+    await page.click('[data-act="origin"][data-id="nebelwanderer"]');
+    await page.click('[data-act="start"]');
+    await page.evaluate(() => {
+      AKAPP.run.step = 1; AKAPP.startCombat();
+      const st = AKAPP.combat.state;
+      st.loc = { id: 'dorfbrunnen', place: 'Unterorten', name: 'Der Dorfbrunnen', kind: 'bezahlt', paid: { ash: 1, need: 'own', label: 'Brunnen (1 Asche)' }, text: 'Bezahlt (1 Asche): Eine eigene Person erhält +0/+2 bis Zugende.', art: 'loc_dorf' };
+      st.p.ash = 3; st.p.locUsed = false;
+      st.p.board = [
+        { uid: 'u1', id: 'schildwache', lvl: 0, dmg: 0, verfall: 0, fresh: true, exhausted: false },
+        { uid: 'u2', id: 'schwertkaempfer', lvl: 0, dmg: 0, verfall: 0, fresh: false, exhausted: false },
+        { uid: 'u3', id: 'burgwache', lvl: 0, dmg: 0, verfall: 0, fresh: false, exhausted: false }];
+      st.e.board = ['schwertkaempfer', 'burgwache', 'bauer'].map((id, i) => ({ uid: 'ea' + (i + 1), id, lvl: 0, dmg: 0, verfall: 0, fresh: false, exhausted: false }));
+      st.p.discard = [{ uid: 'd1', id: 'bauer', lvl: 0 }, { uid: 'd2', id: 'burgwache', lvl: 0 }];
+      st.e.discard = [{ uid: 'd3', id: 'bauer', lvl: 0 }];
+      AKAPP.combat.pvUid = 'u1';
+      AKAPP.render();
+    });
+    const tap = async (sel) => { if (cfg.touch) await page.tap(sel); else await page.click(sel); };
+
+    // „frisch“ nur einmal
+    const fresh = await page.evaluate(() => {
+      const c = document.querySelector('.field.p [data-uid="u1"]');
+      const after = getComputedStyle(c, '::after').content;
+      const tags = [...c.querySelectorAll('.tagline')].filter(t => /frisch/i.test(t.textContent)).length;
+      return { after, tags, text: (c.textContent.match(/frisch/gi) || []).length };
+    });
+    if (fresh.tags || fresh.text || !/frisch/.test(fresh.after)) throw new Error(cfg.tag + ': „frisch“ nicht genau einmal: ' + JSON.stringify(fresh));
+
+    // Kein innerer Scrollbalken im Feld, volle Breite
+    const ov = await page.evaluate(() => [...document.querySelectorAll('.bf .field')].some(f => f.scrollWidth > f.clientWidth + 1 || f.scrollHeight > f.clientHeight + 1));
+    if (ov) throw new Error(cfg.tag + ': Schlachtfeld hat inneren Scrollbereich');
+    if (cfg.tag === '1920') {
+      const w = await page.evaluate(() => document.querySelector('.shell').getBoundingClientRect().width);
+      if (w < 1900) throw new Error('Layout nutzt nicht die volle Breite: ' + w);
+      if (!(await page.locator('.rail .rail-phases .ph.on').count())) throw new Error('Phasenleiste in der Seitenleiste fehlt');
+    } else {
+      await tap('.rail-toggle');
+      if (!(await page.locator('.rail.open').count())) throw new Error('Mobil: Seitenleiste öffnet nicht');
+      await tap('.rail-toggle');
+    }
+
+    // Gegnerhand-Rücken, Stapel
+    if (!(await page.locator('.ehand .cback').count())) throw new Error(cfg.tag + ': Gegnerhand-Rücken fehlen');
+    if ((await page.locator('.pile.deck').count()) !== 2) throw new Error(cfg.tag + ': Deckstapel fehlen');
+
+    // Ablage öffnen
+    await tap('.pile.grave[data-side="p"]');
+    const abl = await page.locator('.ablage-grid .card').count();
+    if (abl !== 2) throw new Error(cfg.tag + ': Ablage-Ansicht falsch: ' + abl);
+    if (cfg.tag === '1920') await page.screenshot({ path: path.join(S, 'L-1920-ablage.png') });
+    await page.keyboard.press('Escape');
+    await page.evaluate(() => { AKAPP.ovl = null; AKAPP.render(); });
+
+    // Orts-Medaillon: Panel + bezahlte Wirkung
+    await tap('.locmed');
+    if (!(await page.locator('.locpanel').count())) throw new Error(cfg.tag + ': Ortswirkungs-Panel öffnet nicht');
+    await page.screenshot({ path: path.join(S, 'L-' + cfg.tag + '-medaillon.png'), fullPage: true });
+    const defBefore = await page.evaluate(() => AKENGINE.stat(AKAPP.combat.state.p.board[0], AKAPP.combat.state.p, AKAPP.combat.state).def);
+    await tap('.locpanel [data-act="locact"]');
+    const used = await page.evaluate(() => AKAPP.combat.state.p.locUsed);
+    if (!used) throw new Error(cfg.tag + ': Bezahlte Ortswirkung wurde nicht ausgelöst');
+    await page.waitForTimeout(150);
+
+    // Schlüsselwort-Tooltip
+    const pill = page.locator('.pv .kwpill, .cb-side .kwpill').first();
+    await pill.scrollIntoViewIfNeeded();
+    const pb = await pill.boundingBox();
+    if (cfg.touch) await page.touchscreen.tap(pb.x + pb.width / 2, pb.y + pb.height / 2);
+    else await page.mouse.move(pb.x + pb.width / 2, pb.y + pb.height / 2);
+    await page.waitForTimeout(150);
+    const tipTxt = await page.evaluate(() => { const t = document.getElementById('kwtip'); return t && !t.hidden ? t.textContent : ''; });
+    if (!/Wacht/.test(tipTxt) || tipTxt.length < 12) throw new Error(cfg.tag + ': Schlüsselwort-Tooltip fehlt: ' + tipTxt);
+    await page.screenshot({ path: path.join(S, 'L-' + cfg.tag + '-kwtip.png'), fullPage: true });
+
+    // Blockpfeile im neuen Layout
+    await page.evaluate(() => { const c = AKAPP.combat; c.phase = 'block'; c.incoming = ['ea1', 'ea2', 'ea3']; c.blocks = { ea1: 'u2', ea2: 'u3' }; AKAPP.render(); });
+    await page.mouse.move(2, 2);
+    await page.waitForTimeout(200);
+    if ((await page.locator('#fx-arrows path').count()) < 3) throw new Error(cfg.tag + ': Blockpfeile fehlen');
+    const aligned = await page.evaluate(() => {
+      const a = document.querySelector('.field.e [data-uid="ea1"]').getBoundingClientRect();
+      const d = document.querySelector('.field.p [data-uid="u2"]').getBoundingClientRect();
+      return Math.abs((a.left + a.width / 2) - (d.left + d.width / 2));
+    });
+    console.log(cfg.tag + ': Abweichung Blockpaar-Ausrichtung ' + Math.round(aligned) + 'px');
+    await page.screenshot({ path: path.join(S, 'L-' + cfg.tag + '-block.png'), fullPage: true });
+    await page.evaluate(() => { const c = AKAPP.combat; c.phase = 'p'; c.incoming = []; c.blocks = {}; AKAPP.render(); });
+    await page.screenshot({ path: path.join(S, 'L-' + cfg.tag + '-feld.png'), fullPage: true });
+    await page.close();
+  }
+  await b.close();
+  if (errs.length) { console.error('FEHLER Layout-Lauf:', errs); process.exit(1); }
+  console.log('Layout-E2E OK: Vollbild, Seitenleiste, Ablage, Orts-Medaillon + bezahlte Wirkung, Schlüsselwort-Tooltip, „frisch“ einmal (1920 & 412, 0 Konsolenfehler).');
+})().catch(e => { console.error(e); process.exit(1); });
+
+/* ---- Zeitregeln: manuelle Phasen, Reaktionsfenster im Gegnerzug, Tempo-Markierung ---- */
+(async () => {
+  const b = await chromium.launch({ executablePath: '/usr/bin/google-chrome' });
+  const errs = [];
+  const page = await b.newPage({ viewport: { width: 1280, height: 900 } });
+  page.on('console', m => { if (m.type() === 'error') errs.push(m.text()); });
+  page.on('pageerror', e => errs.push(e.message));
+  await page.goto('file://' + path.join(ROOT, 'index.html'));
+  await page.evaluate(() => localStorage.clear());
+  await page.reload();
+  await page.click('[data-act="origin"][data-id="nebelwanderer"]');
+  await page.click('[data-act="start"]');
+  await page.evaluate(() => {
+    AKAPP.run.step = 1; AKAPP.startCombat();
+    AKAPP.meta.prefs.speed = 'fast';
+    const st = AKAPP.combat.state;
+    st.p.ash = 6;
+    st.p.hand = [{ uid: 'tw', id: 'bauer', lvl: 0 }, { uid: 'tf', id: 'spiegeltrank', lvl: 0 }, { uid: 'tg', id: 'wein', lvl: 0 }];
+    st.p.board = [{ uid: 'pu', id: 'schildwache', lvl: 0, dmg: 0, verfall: 0, fresh: false, exhausted: false }];
+    st.e.hand = []; st.e.board = [];
+    AKAPP.combat.pvUid = 'tf';
+    AKAPP.render();
+  });
+  // Tempo-Markierung auf der Großansicht
+  const spd = await page.locator('.cb-side .spd').first().textContent().catch(() => '');
+  if (!/Schnell/.test(spd)) throw new Error('Tempo-Markierung fehlt auf der Großansicht: ' + spd);
+  const pb = await page.locator('.cb-side .spd').first().boundingBox();
+  await page.mouse.move(pb.x + pb.width / 2, pb.y + pb.height / 2);
+  await page.waitForTimeout(120);
+  const spdTip = await page.evaluate(() => { const t = document.getElementById('kwtip'); return t && !t.hidden ? t.textContent : ''; });
+  if (!/Schneller Zauber/.test(spdTip)) throw new Error('Tooltip für Schneller Zauber fehlt: ' + spdTip);
+  await page.screenshot({ path: path.join(S, 'T-tempo-tooltip.png') });
+
+  // Hauptphase -> Angriffsphase manuell; Wesen dort abgelehnt
+  if (!(await page.locator('[data-act="nextphase"]').count())) throw new Error('Button „Phase beenden“ fehlt');
+  await page.click('[data-act="nextphase"]');
+  const step1 = await page.evaluate(() => AKAPP.combat.step);
+  if (step1 !== 'atk') throw new Error('Phase beenden führt nicht in die Angriffsphase: ' + step1);
+  await page.dblclick('#hand [data-uid="tw"]');
+  await page.waitForTimeout(100);
+  const boardN = await page.evaluate(() => AKAPP.combat.state.p.board.length);
+  if (boardN !== 1) throw new Error('Wesen wurde in der Angriffsphase gespielt');
+  // schneller Zauber in der Angriffsphase erlaubt
+  await page.dblclick('#hand [data-uid="tf"]');
+  await page.waitForTimeout(100);
+  const fastGone = await page.evaluate(() => !AKAPP.combat.state.p.hand.some(x => x.uid === 'tf'));
+  if (!fastGone) throw new Error('Schneller Zauber in der Angriffsphase nicht spielbar');
+  await page.click('[data-act="nextphase"]');
+  const step2 = await page.evaluate(() => AKAPP.combat.step);
+  if (step2 !== 'main2') throw new Error('Keine zweite Hauptphase: ' + step2);
+
+  // Gegnerzug mit Reaktionsfenster: Spieler hat schnellen Zauber
+  await page.evaluate(() => {
+    const st = AKAPP.combat.state;
+    st.p.hand = [{ uid: 'rf', id: 'spiegeltrank', lvl: 0 }];
+    st.e.hand = [{ uid: 'ep', id: 'bauer', lvl: 0 }];
+    st.e.ash = 5;
+    AKAPP.combat.pvUid = 'rf';
+    AKAPP.render();
+  });
+  await page.click('[data-act="endturn"]');
+  await page.waitForSelector('[data-act="reactgo"]', { timeout: 15000 });
+  const reactLabel = await page.locator('.prompt-banner.react').textContent();
+  await page.screenshot({ path: path.join(S, 'T-reaktion.png') });
+  // schneller Zauber im Gegnerzug spielen
+  await page.dblclick('#hand [data-uid="rf"]');
+  await page.waitForTimeout(150);
+  const played = await page.evaluate(() => !AKAPP.combat.state.p.hand.some(x => x.uid === 'rf'));
+  if (!played) throw new Error('Schneller Zauber im Reaktionsfenster des Gegnerzugs nicht gespielt');
+  // Weiter bis Spielerzug
+  for (let i = 0; i < 12; i++) {
+    const stt = await page.evaluate(() => ({ ph: AKAPP.combat.phase, react: !!AKAPP.combat.react, over: AKAPP.combat.state.over }));
+    if (stt.ph === 'p' && !stt.react) break;
+    if (stt.react) await page.click('[data-act="reactgo"]');
+    else if (stt.ph === 'block') await page.click('[data-act="confirmblk"]');
+    else await page.mouse.click(640, 300);
+    await page.waitForTimeout(700);
+  }
+  const end = await page.evaluate(() => ({ ph: AKAPP.combat.phase, step: AKAPP.combat.step }));
+  if (end.ph !== 'p') throw new Error('Gegnerzug endete nicht im Spielerzug: ' + JSON.stringify(end));
+  await b.close();
+  if (errs.length) { console.error('FEHLER Zeitregeln:', errs); process.exit(1); }
+  console.log('Zeitregeln-E2E OK: Phasen manuell, Wesen in Angriffsphase abgelehnt, schneller Zauber im Reaktionsfenster (' + reactLabel.trim().slice(0, 40) + '…), Tempo-Tooltip.');
+})().catch(e => { console.error(e); process.exit(1); });

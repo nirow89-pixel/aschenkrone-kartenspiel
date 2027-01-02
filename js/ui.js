@@ -84,7 +84,7 @@
     geruecht: '<svg viewBox="0 0 16 16"><path d="M2 3h12v8H6l-3 3v-3H2z"/></svg>',
     bann: '<svg viewBox="0 0 16 16"><circle cx="8" cy="8" r="6" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M8 4v8M4 8h8" stroke="currentColor" stroke-width="1.3"/></svg>'
   };
-  var TLABEL = { person: 'Person', ausruestung: 'Ausrüstung', fund: 'Fund', zeichen: 'Zeichen', geruecht: 'Gerücht', bann: 'Bann' };
+  var TLABEL = { person: 'Wesen', ausruestung: 'Ausrüstung', fund: 'Fund', zeichen: 'Zeichen', geruecht: 'Gerücht', bann: 'Bann' };
   var SUBLABEL = { mensch: 'Mensch', tier: 'Tier', monster: 'Monster', untoter: 'Untoter', daemon: 'Dämon' };
 
   function kwBadgeHtml(kws) {
@@ -93,7 +93,7 @@
       var info = D.KEYWORDS[k];
       var lbl = info ? info.name : k;
       var tip = info ? info.desc : '';
-      return '<span class="kwpill" title="' + esc(tip) + '" data-tip="' + esc(tip) + '">' + esc(lbl) + '</span>';
+      return '<span class="kwpill" data-kw="' + esc(k) + '" data-tip="' + esc(tip) + '">' + esc(lbl) + '</span>';
     }).join('') + '</div>';
   }
 
@@ -132,7 +132,7 @@
 
     if (sz === 'md' || sz === 'lg') {
       var subTxt = b.sub ? ' · ' + (SUBLABEL[E.subOf(inst)] || E.subOf(inst)) : '';
-      h += '<div class="typ"><span class="ti">' + (TICO[b.type] || '') + '</span> ' + (TLABEL[b.type] || b.type) + subTxt + ' · ' + f.name + '</div>';
+      h += '<div class="typ"><span class="ti">' + (TICO[b.type] || '') + '</span> ' + (TLABEL[b.type] || b.type) + subTxt + ' · ' + f.name + (E.speedLabel(inst) ? ' · <span class="spd spd-' + (E.isFast(inst) ? 'fast' : 'slow') + '" data-kw="' + (E.isFast(inst) ? 'schnellzauber' : 'grosszauber') + '">' + E.speedLabel(inst) + '</span>' : '') + '</div>';
       h += '<div class="txt">' + esc(E.text(inst)) + '</div>';
       if (sz === 'lg' && b.flavor) h += '<div class="flav">' + esc(b.flavor) + '</div>';
       if (sz === 'lg' && kws.length) h += kwBadgeHtml(kws);
@@ -142,7 +142,8 @@
     } else if (sz === 'sm') {
       var kwLine = kws.slice(0, 2).map(function (k) { return D.KEYWORDS[k] ? D.KEYWORDS[k].name : k; }).join(' · ');
       if (b.type === 'ausruestung') kwLine = 'Ausr. ' + b.eqCost + ' · +' + s.eqAtk + '/+' + s.eqDef;
-      if (kwLine) h += '<div class="kwline">' + esc(kwLine) + '</div>';
+      if (E.speedLabel(inst)) h += '<div class="kwline spd spd-' + (E.isFast(inst) ? 'fast' : 'slow') + '" data-kw="' + (E.isFast(inst) ? 'schnellzauber' : 'grosszauber') + '">' + (E.isFast(inst) ? '⚡ Schnell' : '◆ Groß') + '</div>';
+      else if (kwLine) h += '<div class="kwline">' + esc(kwLine) + '</div>';
     }
 
     var rars = '';
@@ -168,23 +169,64 @@
   }
 
   /* ---------- Topbar ---------- */
+  var RAIL_ICONS = {
+    map: '<svg viewBox="0 0 24 24"><path d="M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2z"/><path d="M9 4v14M15 6v14"/></svg>',
+    shop: '<svg viewBox="0 0 24 24"><path d="M4 9l1.5-5h13L20 9"/><path d="M4 9c0 1.7 1.3 3 3 3s3-1.3 3-3c0 1.7 1.3 3 3 3s3-1.3 3-3c0 1.7 1.3 3 3 3s3-1.3 3-3"/><path d="M6 12v8h12v-8"/></svg>',
+    deck: '<svg viewBox="0 0 24 24"><rect x="7" y="4" width="11" height="15" rx="1"/><path d="M4 7v13h11"/></svg>',
+    rules: '<svg viewBox="0 0 24 24"><path d="M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3z"/><path d="M9 8h7M9 12h7"/></svg>',
+    settings: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/></svg>',
+    menu: '<svg viewBox="0 0 24 24"><path d="M4 11l8-7 8 7"/><path d="M6 10v10h12V10"/></svg>',
+    full: '<svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>',
+    unfull: '<svg viewBox="0 0 24 24"><path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/></svg>',
+    more: '<svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg>'
+  };
+  function fsSupported() { var d = document.documentElement; return !!(d.requestFullscreen || d.webkitRequestFullscreen); }
+  function fsActive() { return !!(document.fullscreenElement || document.webkitFullscreenElement); }
+  function toggleFullscreen() {
+    try {
+      if (fsActive()) { var ex = document.exitFullscreen || document.webkitExitFullscreen; if (ex) ex.call(document); }
+      else if (fsSupported()) { var d = document.documentElement, rq = d.requestFullscreen || d.webkitRequestFullscreen; var pr = rq.call(d); if (pr && pr.catch) pr.catch(function () {}); }
+    } catch (e) {}
+  }
+  function fsBtn(cls) {
+    if (!fsSupported()) return '';
+    var on = fsActive();
+    return '<button class="' + cls + ' fs-btn" data-act="fullscreen" title="' + (on ? 'Vollbild verlassen' : 'Vollbild') + '" aria-label="Vollbild">' + (on ? RAIL_ICONS.unfull : RAIL_ICONS.full) + '<span class="rlbl">' + (on ? 'Vollbild aus' : 'Vollbild') + '</span></button>';
+  }
+
   function topbar(sc) {
     var r = App.run, h = hero();
+    var inC = sc === 'combat', done = !!(r && (r.result || r.reward));
     var who = r
-      ? '<img src="' + img(h.art) + '" alt=""><div><div class="n">' + esc(r.name) + '</div><div class="m">' + h.name + ' · Leben ' + r.hp + ' · ' + r.gold + ' Gold · Stapel ' + r.deck.length + '</div></div>'
-      : '<img src="' + img('logo') + '" alt=""><div><div class="n">Aschenkrone</div><div class="m">Sammelkartenspiel · Vollversion</div></div>';
-    var nav = '';
+      ? '<img src="' + img(h.art) + '" alt=""><div class="rwho-t"><div class="n">' + esc(r.name) + '</div><div class="m">' + h.name + '</div><div class="m">Leben ' + r.hp + ' · ' + r.gold + ' Gold</div><div class="m">Stapel ' + r.deck.length + '</div></div>'
+      : '<img src="' + img('logo') + '" alt=""><div class="rwho-t"><div class="n">Aschenkrone</div><div class="m">Sammelkartenspiel</div></div>';
+    var items = [];
     if (r) {
-      var inC = sc === 'combat', done = !!r.result || !!r.reward;
-      nav += '<button class="nav-btn' + (sc === 'map' ? ' on' : '') + '" data-act="nav" data-to="map"' + (inC || done ? ' disabled' : '') + '>Hauptkarte</button>';
-      nav += '<button class="nav-btn' + (sc === 'shop' ? ' on' : '') + '" data-act="nav" data-to="shop"' + (inC || done ? ' disabled' : '') + '>Händler</button>';
-      nav += '<button class="nav-btn' + (sc === 'deck' ? ' on' : '') + '" data-act="nav" data-to="deck"' + (inC || done ? ' disabled' : '') + '>Deck-Editor</button>';
+      items.push(['nav', 'map', 'Hauptkarte', sc === 'map', inC || done]);
+      items.push(['nav', 'shop', 'Händler', sc === 'shop', inC || done]);
+      items.push(['nav', 'deck', 'Deck-Editor', sc === 'deck', inC || done]);
     }
-    nav += '<button class="nav-btn" data-act="ovl" data-o="rules">Regeln</button>';
-    nav += '<button class="nav-btn" data-act="ovl" data-o="settings">Optionen</button>';
-    nav += '<span class="spacer"></span>';
-    nav += '<button class="nav-btn' + (sc === 'menu' ? ' on' : '') + '" data-act="nav" data-to="menu">Startmenü</button>';
-    return '<div class="travel"><div class="travel-top"><div class="travel-who">' + who + '</div><div class="travel-mark">Aschenkrone · Kartenspiel<br>Designstand 1.1.2027</div></div><div class="travel-nav">' + nav + '</div></div>';
+    items.push(['ovl', 'rules', 'Regeln', false, false]);
+    items.push(['ovl', 'settings', 'Optionen', false, false]);
+    items.push(['nav', 'menu', 'Startmenü', sc === 'menu', false]);
+    var nav = items.map(function (it) {
+      var attrs = it[0] === 'nav' ? 'data-act="nav" data-to="' + it[1] + '"' : 'data-act="ovl" data-o="' + it[1] + '"';
+      return '<button class="nav-btn rail-btn' + (it[3] ? ' on' : '') + '"' + (it[4] ? ' disabled' : '') + ' ' + attrs + ' title="' + it[2] + '">' + RAIL_ICONS[it[1]] + '<span class="rlbl">' + it[2] + '</span></button>';
+    }).join('');
+    var phases = '';
+    if (inC && App.combat) {
+      var c = App.combat;
+      var cur = (c.phase === 'block' || (c.phase === 'e' && c.incoming && c.incoming.length)) ? 'block' : ((c.phase === 'e' || c.react) ? 'enemy' : (c.step === 'atk' ? 'atk' : 'main'));
+      var steps = [['start', 'Auftakt'], ['main', 'Hauptphase'], ['atk', 'Angriff'], ['block', 'Blocken'], ['enemy', 'Gegnerzug']];
+      phases = '<div class="phasebar rail-phases" aria-label="Phase">' + steps.map(function (x) {
+        return '<span class="ph' + (cur === x[0] ? ' on' : '') + '" title="' + x[1] + '"><i class="phdot"></i><span class="rlbl">' + x[1] + '</span></span>';
+      }).join('') + '<span class="phturn" title="Runde ' + c.state.turn + '"><b>' + c.state.turn + '</b><span class="rlbl">Runde</span></span></div>';
+    }
+    return '<aside class="rail' + (App.ui.railOpen ? ' open' : '') + (inC ? ' in-combat' : '') + '">' +
+      '<button class="rail-toggle" data-act="railtoggle" title="Menü" aria-label="Menü">' + RAIL_ICONS.more + '</button>' +
+      '<div class="rail-in"><div class="rail-who travel-who">' + who + '</div>' +
+      '<nav class="travel-nav rail-nav">' + nav + fsBtn('nav-btn rail-btn') + '</nav>' + phases +
+      '<div class="rail-mark">Aschenkrone</div></div></aside>';
   }
 
   /* ---------- Startmenü ---------- */
@@ -458,7 +500,7 @@
     var maxC = Math.max(1, Math.max.apply(null, curve));
     h += '<div class="panel tight de-top">';
     h += '<div class="de-filters">';
-    [['all', 'Alle'], ['person', 'Personen'], ['ausruestung', 'Ausrüstung'], ['zeichen', 'Zeichen/Banne'], ['geruecht', 'Gerüchte']].forEach(function (f) {
+    [['all', 'Alle'], ['person', 'Wesen'], ['ausruestung', 'Ausrüstung'], ['zeichen', 'Zeichen/Banne'], ['geruecht', 'Gerüchte']].forEach(function (f) {
       h += '<button class="btn' + (flt === f[0] ? ' primary' : '') + '" data-act="dfilter" data-f="' + f[0] + '">' + f[1] + '</button>';
     });
     h += '</div><div class="curve"><span class="muted">Kostenkurve:</span>';
@@ -576,7 +618,8 @@
     if (s.debt) h += '<span class="tagt bad">Schuld ' + s.debt + '</span>';
     if (s.silence) h += '<span class="tagt">Stille ' + s.silence + '</span>';
     h += '</div></div>';
-    h += '<div class="hud-cnt">Stapel ' + s.deck.length + '<br>Hand ' + s.hand.length + '<br>Ablage ' + s.discard.length + '</div></div>';
+    if (k === 'p' && App.run) h += '<div class="hud-cnt hero-meta">' + App.run.gold + ' Gold<br>Deck ' + App.run.deck.length + '</div>';
+    h += '</div>';
     return h;
   }
 
@@ -589,15 +632,104 @@
   }
 
   function locBanner(c) {
+    var loc = c.state.loc;
+    if (!loc) return '';
+    return '<div class="locline"><span class="loc-k">' + esc(loc.kind) + '</span> <b>' + esc(loc.place) + ' · ' + esc(loc.name) + '</b> <span class="locline-t">— ' + esc(loc.text) + '</span></div>';
+  }
+
+  var LOC_THEME = {
+    loc_dorf: 'dorf', loc_feld: 'dorf', loc_nebelpfad: 'nebel', loc_hexenhuette: 'nebel', loc_kreuzung: 'nebel',
+    loc_knochenfeld: 'knochen', loc_burg: 'burg', loc_garnison: 'burg', loc_ratshalle: 'burg', loc_gassen: 'gassen',
+    loc_krypta: 'krypta', loc_friedhof: 'krypta', loc_tempel: 'tempel'
+  };
+  var THEME_ACCENT = { dorf: '#c9a66b', nebel: '#9fb4c8', knochen: '#cfc3a6', burg: '#c0564a', gassen: '#a06aa8', krypta: '#7fae86', tempel: '#e2dcc8' };
+  function locTheme(loc) { return (loc && LOC_THEME[loc.art]) || 'dorf'; }
+
+  /* Eckornament (Schnörkel) als SVG */
+  function cornerSvg(cls) {
+    return '<svg class="bf-corner ' + cls + '" viewBox="0 0 80 80" aria-hidden="true">' +
+      '<path d="M4 76V22C4 12 12 4 22 4h54" fill="none" stroke="currentColor" stroke-width="2.2"/>' +
+      '<path d="M11 76V26c0-8 7-15 15-15h50" fill="none" stroke="currentColor" stroke-width="1" opacity=".7"/>' +
+      '<path d="M18 40c0-12 8-20 20-20 8 0 13 5 13 11 0 5-4 8-8 8-3 0-5-2-5-5" fill="none" stroke="currentColor" stroke-width="1.6"/>' +
+      '<path d="M40 18c12 0 20 8 20 20 0 8-5 13-11 13-5 0-8-4-8-8 0-3 2-5 5-5" fill="none" stroke="currentColor" stroke-width="1.6"/>' +
+      '<path d="M30 30c-6-8-4-18 4-22M30 30c8-6 18-4 22 4" fill="none" stroke="currentColor" stroke-width="1.2"/>' +
+      '<circle cx="30" cy="30" r="3.2" fill="currentColor"/><circle cx="8" cy="8" r="2.4" fill="currentColor"/>' +
+      '<path d="M4 60c8 0 12-4 12-10M60 4c0 8-4 12-10 12" fill="none" stroke="currentColor" stroke-width="1.1" opacity=".8"/>' +
+      '</svg>';
+  }
+
+  /* Orts-Medaillon mit Motiv je Thementyp */
+  function medallionMotif(theme) {
+    var m = {
+      dorf: '<circle cx="32" cy="34" r="13" fill="none" stroke="currentColor" stroke-width="2"/><ellipse cx="32" cy="34" rx="13" ry="5" fill="none" stroke="currentColor" stroke-width="1.2"/><path d="M22 22h20M25 22v-6h14v6M32 16v-4" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M32 40c-3 3-3 6 0 8 3-2 3-5 0-8z" fill="currentColor"/>',
+      nebel: '<path d="M14 26c8-5 14 3 22-1s12-4 16 0M12 34c10-4 16 4 24 0s12-3 17 1M16 42c8-4 14 3 22 0s10-3 14 0" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path d="M32 12v6M20 16l3 4M44 16l-3 4" stroke="currentColor" stroke-width="1.4"/>',
+      knochen: '<path d="M22 42L42 22" stroke="currentColor" stroke-width="4" stroke-linecap="round"/><circle cx="20" cy="40" r="3.5" fill="currentColor"/><circle cx="24" cy="45" r="3.5" fill="currentColor"/><circle cx="40" cy="20" r="3.5" fill="currentColor"/><circle cx="45" cy="24" r="3.5" fill="currentColor"/><path d="M22 22l20 20" stroke="currentColor" stroke-width="4" stroke-linecap="round"/><circle cx="20" cy="24" r="3.5" fill="currentColor"/><circle cx="24" cy="19" r="3.5" fill="currentColor"/><circle cx="40" cy="44" r="3.5" fill="currentColor"/><circle cx="45" cy="40" r="3.5" fill="currentColor"/>',
+      burg: '<path d="M18 46V24h5v-5h5v5h8v-5h5v5h5v22z" fill="none" stroke="currentColor" stroke-width="2"/><path d="M28 46V36a4 4 0 0 1 8 0v10" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M32 19v-7l7 3-7 3" fill="currentColor"/>',
+      gassen: '<path d="M32 14c-7 0-11 5-11 11 0 8 11 25 11 25s11-17 11-25c0-6-4-11-11-11z" fill="none" stroke="currentColor" stroke-width="2"/><path d="M32 20c3 4 4 7 0 11-4-4-3-7 0-11z" fill="currentColor"/>',
+      krypta: '<path d="M20 46V30a12 12 0 0 1 24 0v16z" fill="none" stroke="currentColor" stroke-width="2"/><path d="M32 25v14M27 30h10" stroke="currentColor" stroke-width="2.2"/><path d="M16 46h32" stroke="currentColor" stroke-width="2"/>',
+      tempel: '<circle cx="32" cy="32" r="9" fill="none" stroke="currentColor" stroke-width="2"/><path d="M32 12v7M32 45v7M12 32h7M45 32h7M18 18l5 5M46 18l-5 5M18 46l5-5M46 46l-5-5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>'
+    };
+    return m[theme] || m.dorf;
+  }
+  function medallionHtml(c) {
     var st = c.state, loc = st.loc;
     if (!loc) return '';
-    var canPay = c.phase === 'p' && !c.busy && E.canTriggerLoc(st, 'p').ok;
-    var h = '<div class="locbar"><div class="loc-l"><b>Ort · ' + esc(loc.place) + ': ' + esc(loc.name) + '</b> <span class="loc-k">' + esc(loc.kind) + '</span> — ' + esc(loc.text) + '</div>';
+    var th = locTheme(loc), canPay = c.phase === 'p' && !c.busy && E.canTriggerLoc(st, 'p').ok;
+    return '<button class="locmed th-' + th + (canPay ? ' ready' : '') + (c.locOpen ? ' open' : '') + '" data-act="locpanel" aria-label="Ortswirkung" style="--acc:' + THEME_ACCENT[th] + '">' +
+      '<svg viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="30" fill="none" stroke="currentColor" stroke-width="1.6"/>' +
+      '<circle cx="32" cy="32" r="26" fill="none" stroke="currentColor" stroke-width=".8" stroke-dasharray="2 3"/>' +
+      '<circle cx="32" cy="32" r="22.5" fill="none" stroke="currentColor" stroke-width="1"/>' +
+      '<path d="M32 2l3 4-3 4-3-4zM32 54l3 4-3 4-3-4zM2 32l4-3 4 3-4 3zM54 32l4-3 4 3-4 3z" fill="currentColor"/>' +
+      medallionMotif(th) + '</svg>' +
+      '<span class="locmed-tip"><b>Ort · ' + esc(loc.name) + '</b><span>' + esc(loc.text) + '</span><i>Klicken für Ortswirkungen</i></span>' +
+      '</button>' + locPanelHtml(c);
+  }
+  function locPanelHtml(c) {
+    if (!c.locOpen) return '';
+    var st = c.state, loc = st.loc; if (!loc) return '';
+    var chk = E.canTriggerLoc(st, 'p');
+    var canPay = c.phase === 'p' && !c.busy && chk.ok;
+    var h = '<div class="locpanel" data-stop="1"><div class="locpanel-h"><b>' + esc(loc.place) + '</b><button class="btn tiny" data-act="locclose" aria-label="Schließen">✕</button></div>';
+    h += '<h3>' + esc(loc.name) + ' <span class="loc-k">' + esc(loc.kind) + '</span></h3>';
+    h += '<div class="locpanel-sec"><em>' + (loc.paid && loc.kind === 'bezahlt' ? 'Ortswirkung' : 'Passive Ortswirkung') + '</em><p>' + esc(loc.text) + '</p></div>';
     if (loc.paid) {
-      h += '<button class="btn small' + (canPay ? ' primary' : '') + '" data-act="locact"' + (canPay ? '' : ' disabled') + '>' + esc(loc.paid.label) + '</button>';
+      var why = canPay ? '' : (st.p.locUsed ? 'In diesem Zug bereits genutzt.' : (c.phase !== 'p' || c.busy ? 'Nur in eurer Hauptphase.' : 'Voraussetzungen nicht erfüllt (Kosten oder Ziel fehlen).'));
+      h += '<div class="locpanel-sec paid"><em>Bezahlbare Ortswirkung</em><p>' + esc(loc.paid.label) + '</p>' +
+        '<button class="btn small' + (canPay ? ' primary' : '') + '" data-act="locact"' + (canPay ? '' : ' disabled') + '>' + esc(loc.paid.label) + '</button>' +
+        (why ? '<div class="muted locwhy">' + esc(why) + '</div>' : '') + '</div>';
+    } else {
+      h += '<div class="locpanel-sec"><em>Bezahlbare Ortswirkung</em><p class="muted">Dieser Ort hat keine bezahlbare Wirkung.</p></div>';
     }
-    h += '</div>';
+    return h + '</div>';
+  }
+
+  function cardBackHtml(cls) {
+    return '<div class="cback ' + (cls || '') + '"><svg viewBox="0 0 60 86" aria-hidden="true" preserveAspectRatio="none">' +
+      '<rect x="2.5" y="2.5" width="55" height="81" fill="none" stroke="currentColor" stroke-width="1.2"/>' +
+      '<rect x="6" y="6" width="48" height="74" fill="none" stroke="currentColor" stroke-width=".6" opacity=".7"/>' +
+      '<path d="M6 16c6 0 10-4 10-10M54 16c-6 0-10-4-10-10M6 70c6 0 10 4 10 10M54 70c-6 0-10 4-10 10" fill="none" stroke="currentColor" stroke-width="1"/>' +
+      '<path d="M30 20c9 6 12 14 12 23s-3 17-12 23c-9-6-12-14-12-23s3-17 12-23z" fill="none" stroke="currentColor" stroke-width="1.1"/>' +
+      '<path d="M30 27c5 4 7 10 7 16s-2 12-7 16c-5-4-7-10-7-16s2-12 7-16z" fill="none" stroke="currentColor" stroke-width=".7" opacity=".8"/>' +
+      '<path d="M30 34c-3 3-4 6-4 9s1 6 4 9c3-3 4-6 4-9s-1-6-4-9z" fill="currentColor" opacity=".85"/>' +
+      '<circle cx="30" cy="14" r="1.6" fill="currentColor"/><circle cx="30" cy="72" r="1.6" fill="currentColor"/>' +
+      '</svg></div>';
+  }
+  function enemyHandHtml(c) {
+    var n = c.state.e.hand.length, h = '<div class="ehand" title="Handkarten des Gegners: ' + n + '"><div class="ehand-cards">';
+    for (var i = 0; i < n; i++) h += cardBackHtml('ehand-card');
+    if (!n) h += '<span class="pile-empty">keine Handkarten</span>';
+    h += '</div><span class="ehand-n">Gegnerhand · ' + n + '</span></div>';
     return h;
+  }
+  function pilesHtml(c, k) {
+    var s = c.state[k];
+    var h = '<div class="piles ' + k + '">';
+    h += '<div class="pile deck" title="Nachziehstapel: ' + s.deck.length + ' Karten">' + (s.deck.length ? cardBackHtml('pile-card') : '<div class="pile-card pile-none"></div>') + '<span class="pile-n">' + s.deck.length + '</span><span class="pile-l">Stapel</span></div>';
+    var top = s.discard.length ? s.discard[s.discard.length - 1] : null;
+    h += '<button class="pile grave" data-act="ablage" data-side="' + k + '" title="Ablage ansehen (' + s.discard.length + ')">';
+    if (top) h += card(top, { size: 'sm', cls: 'pile-top' }); else h += '<div class="pile-card pile-none"></div>';
+    h += '<span class="pile-n">' + s.discard.length + '</span><span class="pile-l">Ablage</span></button>';
+    return h + '</div>';
   }
 
   function equipRackHtml(c, k) {
@@ -674,14 +806,14 @@
   function fieldHtml(c, k) {
     var st = c.state, s = st[k];
     var list = orderedBoard(c, k);
-    var dropReady = (k === 'p' && c.phase === 'p' && c.sel && !c.tgtNeed) ? ' drop-ready' : '';
+    var dropReady = (k === 'p' && canPlayNow(c) && c.sel && !c.tgtNeed) ? ' drop-ready' : '';
     var h = '<div class="field ' + k + dropReady + '" data-field="' + k + '">';
     if (!list.length) {
-      h += '<span class="field-empty">' + (k === 'p' && c.sel && !c.tgtNeed ? 'Hier klicken oder Karte ablegen zum Ausspielen' : 'Keine Personen auf dem Feld') + '</span>';
+      h += '<span class="field-empty">' + (k === 'p' && c.sel && !c.tgtNeed ? 'Hier klicken oder Karte ablegen zum Ausspielen' : 'Keine Wesen auf dem Feld') + '</span>';
     }
     list.forEach(function (i) {
       var cls = '', tag = '';
-      if (i.fresh) { cls += ' fresh'; tag = 'frisch'; }
+      if (i.fresh) { cls += ' fresh'; }
       if (i.exhausted) cls += ' exh';
       if (i.frozen) tag = 'Frost';
       if (i.charmed) tag = 'Betört';
@@ -713,8 +845,8 @@
       });
       h += '</div>';
     });
-    h += '</div>' + equipRackHtml(c, k);
-    return h;
+    h += '</div>';
+    return '<div class="bf-row ' + k + '">' + pilesHtml(c, k) + h + '</div>' + equipRackHtml(c, k);
   }
 
   function findCardByUid(st, uid) {
@@ -726,8 +858,28 @@
     return null;
   }
 
+  /* Kann der Spieler diese Handkarte im aktuellen Zeitfenster spielen? */
+  function handPlayable(c, i) {
+    var chk = E.canPlay(c.state, 'p', i);
+    if (!chk.ok) return chk;
+    if (c.busy && !c.react) return { ok: false, why: 'Gegner handelt gerade …' };
+    if (c.phase === 'p') {
+      if (!E.isFast(i) && c.step !== 'main' && c.step !== 'main2') return { ok: false, why: 'Nur in der Hauptphase spielbar.' };
+      return chk;
+    }
+    if (E.isFast(i) && (c.react || c.phase === 'block')) return chk;
+    return { ok: false, why: E.isFast(i) ? 'Jetzt kein Reaktionsfenster.' : 'Nur in eurer Hauptphase spielbar.' };
+  }
+  function playerHasFast(c) {
+    return c.state.p.hand.some(function (i) { return E.isFast(i) && E.canPlay(c.state, 'p', i).ok; });
+  }
+  function canPlayNow(c) { return !c.busy && (c.phase === 'p' || c.phase === 'block' || !!c.react); }
+
   function promptBannerHtml(c) {
     var st = c.state;
+    if (c.react && !c.busy) {
+      return '<div class="prompt-banner react"><b>Reagieren?</b> <span>' + esc(c.react.label) + ' — schnelle Zauber (Gerüchte) spielen oder weiter.</span> <button class="btn tiny primary" data-act="reactgo">Weiter</button></div>';
+    }
     if (c.busy) {
       return '<div class="prompt-banner enemy"><b>Gegnerzug</b> <span>' + esc(c.msg || 'Gegner handelt …') + '</span> <i class="pb-tip">(Klick zum Beschleunigen)</i></div>';
     }
@@ -742,10 +894,10 @@
       return '<div class="prompt-banner block"><b>Blocken</b> <span>' + esc(txt) + '</span> <em class="pb-dmg">Ungeblockt: ' + unb + ' Schaden</em></div>';
     }
     if (c.tgtNeed) {
-      return '<div class="prompt-banner target"><b>Ziel wählen</b> <span>' + (c.tgtNeed === 'own' ? 'Eigene Person auf dem Feld antippen.' : 'Gegnerische Person auf dem Feld antippen.') + '</span> <button class="btn tiny" data-act="cancelsel">Abbrechen</button></div>';
+      return '<div class="prompt-banner target"><b>Ziel wählen</b> <span>' + (c.tgtNeed === 'own' ? 'Eigenes Wesen auf dem Feld antippen.' : 'Gegnerisches Wesen auf dem Feld antippen.') + '</span> <button class="btn tiny" data-act="cancelsel">Abbrechen</button></div>';
     }
     if (c.eqSel) {
-      return '<div class="prompt-banner target"><b>Ausrüsten</b> <span>Eigene Person zum Anlegen/Umrüsten antippen.</span> <button class="btn tiny" data-act="cancelsel">Abbrechen</button></div>';
+      return '<div class="prompt-banner target"><b>Ausrüsten</b> <span>Eigenes Wesen zum Anlegen/Umrüsten antippen.</span> <button class="btn tiny" data-act="cancelsel">Abbrechen</button></div>';
     }
     var pCount = Object.keys(c.press).length;
     if (pCount) {
@@ -754,15 +906,14 @@
     if (c.msg) {
       return '<div class="prompt-banner info"><span>' + esc(c.msg) + '</span></div>';
     }
-    return '<div class="prompt-banner subtle"><span>Karten ziehen, doppelklicken oder aufs Feld tippen · Eigene Personen für Angriff antippen</span></div>';
+    return '<div class="prompt-banner subtle"><span>Karten ziehen, doppelklicken oder aufs Feld tippen · Eigene Wesen für Angriff antippen</span></div>';
   }
 
   function sCombat() {
     var c = App.combat, st = c.state;
     var h = '<div class="combat' + (c.busy ? ' is-busy' : '') + '"><div class="cb-main">';
-    h += phaseBar(c) + locBanner(c);
     if (st.extraWin) h += '<div class="extrawin-bar">' + esc(st.extraWin.text) + '</div>';
-    h += hud(c, 'e');
+    h += hud(c, 'e') + enemyHandHtml(c);
     // Gegner-Absicht (kompakt)
     if (c.phase !== 'block') {
       var it = E.enemyIntent(st), parts = [];
@@ -770,33 +921,45 @@
       if (it.attackers) parts.push('droht mit ' + it.attackers + ' Angreifer(n) (Druck ' + it.power + ')');
       h += '<div class="intent"><b>Absicht</b> ' + (parts.length ? parts.join(' · ') : 'wartet ab') + '</div>';
     }
+    var th = locTheme(st.loc), bgArt = (st.loc && st.loc.art) || 'kampf_bg';
+    h += '<div class="bf th-' + th + '" style="--acc:' + THEME_ACCENT[th] + '">';
+    h += '<div class="bf-bg" style="background-image:url(' + img(bgArt) + ')"></div><div class="bf-shade"></div>';
+    h += '<div class="bf-frame" aria-hidden="true">' + cornerSvg('tl') + cornerSvg('tr') + cornerSvg('bl') + cornerSvg('br') + '</div>';
+    h += medallionHtml(c);
+    h += '<div class="bf-in">' + locBanner(c);
     h += fieldHtml(c, 'e');
     h += '<div class="mid" id="mid">' + promptBannerHtml(c) + '</div>';
-    h += fieldHtml(c, 'p') + hud(c, 'p');
+    h += fieldHtml(c, 'p');
+    h += '</div></div>' + hud(c, 'p');
 
     // Hand
     h += '<div class="hand" id="hand">';
     st.p.hand.forEach(function (i) {
-      var chk = E.canPlay(st, 'p', i);
-      var playable = chk.ok && c.phase === 'p' && !c.busy;
+      var chk = handPlayable(c, i);
+      var playable = chk.ok;
       var cls = (c.sel === i.uid ? 'sel ' : '') + (playable ? 'playable' : 'dim');
       var tip = playable ? 'Ziehen, Doppelklick oder Feld antippen zum Ausspielen' : (chk.why || (c.phase !== 'p' ? 'Nicht in deiner Hauptphase' : ''));
       var dragAttr = playable ? ' draggable="true" data-drag="hand"' : '';
       h += card(i, {
         size: 'sm', cost: E.costOf(st, 'p', i), taxed: E.taxed(i.id, st.p.standing), cls: cls,
-        attrs: 'data-act="hand" data-uid="' + i.uid + '" data-pv="' + i.uid + '" data-reason="' + esc(tip) + '" title="' + esc(tip) + '"' + dragAttr
+        attrs: 'data-act="hand" data-uid="' + i.uid + '" data-pv="' + i.uid + '" data-reason="' + esc(tip) + '" title="' + esc(tip) + '"' + dragAttr + (E.speedLabel(i) ? ' data-spd="' + (E.isFast(i) ? 'schnell' : 'gross') + '"' : '')
       });
     });
     h += '</div>';
 
     // Aktionsleiste
     h += '<div class="btn-row cb-acts">';
-    if (c.phase === 'p') {
+    if (c.react && !c.busy) {
+      if (c.sel && !c.tgtNeed) h += '<button class="btn" data-act="playbtn">Ausspielen</button>';
+      h += '<button class="btn primary" data-act="reactgo">Weiter</button>';
+    } else if (c.phase === 'p') {
       var pCount = Object.keys(c.press).length;
       if (c.sel && !c.tgtNeed) {
         h += '<button class="btn" data-act="playbtn">Ausspielen</button>';
       }
-      h += '<button class="btn primary' + (pCount ? ' atk-go' : '') + '" data-act="attack"' + (!pCount ? ' disabled' : '') + '>Angriff bestätigen (' + pCount + ')</button>';
+      if (c.step === 'atk') {
+        h += '<button class="btn primary' + (pCount ? ' atk-go' : '') + '" data-act="attack"' + (!pCount ? ' disabled' : '') + '>Angriff bestätigen (' + pCount + ')</button>';
+      }
       // Sonderaktionen für ausgewählte eigene Einheit
       var selU = st.p.board.filter(function (u) { return u.uid === c.pvUid; })[0];
       if (selU && E.hasKw(selU, 'sold', st.p, st) && !selU.soldUsed && st.p.ash >= 1) {
@@ -808,8 +971,11 @@
       if (selU && selU.sb === 1 && st.p.ash >= 1) {
         h += '<button class="btn" data-act="deepensb" data-uid="' + selU.uid + '">Seelenbann II (1 Asche)</button>';
       }
-      h += '<button class="btn" data-act="endturn">Zug beenden</button>';
+      if (c.step === 'main') h += '<button class="btn" data-act="nextphase">Phase beenden › Angriff</button>';
+      else if (c.step === 'atk') h += '<button class="btn" data-act="nextphase">' + (pCount ? 'Ohne Angriff weiter ›' : 'Phase beenden ›') + '</button>';
+      else h += '<button class="btn" data-act="endturn">Zug beenden</button>';
     } else if (c.phase === 'block') {
+      if (c.sel && !c.tgtNeed) h += '<button class="btn" data-act="playbtn">Ausspielen</button>';
       h += '<button class="btn primary" data-act="confirmblk">' + (Object.keys(c.blocks).length ? 'Blocken bestätigen' : 'Nicht blocken') + '</button>';
       h += '<button class="btn" data-act="clearblk">Zuordnung löschen</button>';
     }
@@ -845,9 +1011,10 @@
       });
       inner += '</div><div class="rules-body">';
       if (tab === 'core') {
-        inner += '<h3>Leben, Wille & Korruption</h3><p><b>Leben:</b> Wer das Leben des Gegners auf 0 bringt, gewinnt. <b>Wille (0–5, Start 3):</b> Geistiger Widerstand gegen Verführung, Betörung, Wankelmut (Stärke 3) und Seelenbann (Stärke 4). Steigt zu Beginn eures Zuges um +1. <i>Preis</i> senkt euren Willen, kein Leben. <b>Korruption (0–6):</b> Ab 3 erhalten eure Personen +1 extra Verfall; bei 6 verliert ihr zu Zugbeginn 2 Leben und sinkt auf 4.</p>';
+        inner += '<h3>Leben, Wille & Korruption</h3><p><b>Leben:</b> Wer das Leben des Gegners auf 0 bringt, gewinnt. <b>Wille (0–5, Start 3):</b> Geistiger Widerstand gegen Verführung, Betörung, Wankelmut (Stärke 3) und Seelenbann (Stärke 4). Steigt zu Beginn eures Zuges um +1. <i>Preis</i> senkt euren Willen, kein Leben. <b>Korruption (0–6):</b> Ab 3 erhalten eure Wesen +1 extra Verfall; bei 6 verliert ihr zu Zugbeginn 2 Leben und sinkt auf 4.</p>';
         inner += '<h3>Asche & Stehende Fraktionen</h3><p>Asche steigt jede Runde um +1 bis 8. Eure zwei häufigsten Fraktionen im Stapel stehen frei (Neutral zählt nicht); Karten einer dritten Fraktion kosten +1 Asche.</p>';
-        inner += '<h3>Ausrüstung</h3><p>Ausrüstung wird zuerst ausgelegt und dann gegen ihre <i>Ausrüsten</i>-Kosten an eine eigene Person angelegt (oder für dieselben Kosten umgerüstet). Fällt der Träger, fällt die Ausrüstung ab und bleibt frei liegen.</p>';
+        inner += '<h3>Ausrüstung</h3><p>Ausrüstung wird zuerst ausgelegt und dann gegen ihre <i>Ausrüsten</i>-Kosten an ein eigenes Wesen angelegt (oder für dieselben Kosten umgerüstet). Fällt der Träger, fällt die Ausrüstung ab und bleibt frei liegen.</p>';
+        inner += '<h3>Kartentypen & Zeitregeln</h3><p><b>Wesen</b>, <b>große Zauber</b> (Zeichen, Banne, Ausrüstung samt Anlegen) sind nur im eigenen Zug in einer <b>Hauptphase</b> spielbar. <b>Schnelle Zauber</b> (Gerüchte) dürft ihr jederzeit spielen, auch im gegnerischen Zug. Phasen beendet ihr selbst mit <b>Phase beenden</b>: Hauptphase → Angriff → zweite Hauptphase → Zug beenden. Im Gegnerzug hält das Spiel nach gegnerischen Karten, nach der Angreifer-Erklärung und nach dem Blocken vor dem Kampfschaden mit <b>Reagieren? / Weiter</b> an, wenn ihr einen spielbaren schnellen Zauber habt.</p>';
       } else if (tab === 'facs') {
         inner += '<h3>Die 7 Hauptfraktionen & ihre Mechaniken</h3><div class="fac-list">';
         ['krone', 'rat', 'nebel', 'gasse', 'tempel', 'nekro', 'soeldner', 'n'].forEach(function (id) {
@@ -887,6 +1054,13 @@
         }
         inner += '</div>';
       }
+    } else if (o === 'ablage' && App.combat) {
+      var ak = App.ui.ablageSide === 'e' ? 'e' : 'p', asd = App.combat.state[ak];
+      inner += '<h2>Ablage · ' + esc(asd.name) + ' (' + asd.discard.length + ')</h2>';
+      if (!asd.discard.length) inner += '<p class="muted">Die Ablage ist leer.</p>';
+      inner += '<div class="ablage-grid">';
+      asd.discard.slice().reverse().forEach(function (d) { inner += card(d, { size: 'md', side: asd, st: App.combat.state }); });
+      inner += '</div>';
     } else if (o === 'settings') {
       var sp = (App.meta.prefs && App.meta.prefs.speed) || 'normal';
       var fxm = (App.meta.prefs && App.meta.prefs.fx) || 'full';
@@ -901,6 +1075,7 @@
         inner += '<button class="btn small' + (fxm === x[0] ? ' primary' : '') + '" data-act="setfx" data-v="' + x[0] + '">' + x[1] + '</button>';
       });
       inner += '</div></div>';
+      if (fsSupported()) inner += '<div class="set-row"><span>Vollbild</span><button class="btn" data-act="fullscreen">' + (fsActive() ? 'Vollbild verlassen' : 'Vollbild starten') + '</button></div>';
       inner += '<div class="set-row"><span>Spielstand & Mitnahmen</span><button class="btn" data-act="wipe">Alles zurücksetzen</button></div>';
     } else if (o === 'credits') {
       inner += '<h2>Credits</h2><p><b>Aschenkrone · Kartenspiel</b> — Spielbare Vollversion (Designstand 1.1.2027).</p>';
@@ -910,7 +1085,8 @@
   }
 
   function render() {
-    var sc = screenOf(), html = topbar(sc) + '<div class="wrap">';
+    if (App.combat && !App.combat.step) App.combat.step = 'main'; // ältere Spielstände
+    var sc = screenOf(), html = '<div class="shell sc-' + sc + '">' + topbar(sc) + '<div class="wrap">';
     if (sc === 'menu') html += sMenu();
     else if (sc === 'map') html += sMap();
     else if (sc === 'shop') html += sShop();
@@ -919,8 +1095,9 @@
     else if (sc === 'combat') html += sCombat();
     else if (sc === 'reward') html += sReward();
     else if (sc === 'pathend') html += sEnd();
-    html += '</div>' + overlayHtml();
+    html += '</div></div>' + overlayHtml() + '<div class="kwtip" id="kwtip" hidden></div>';
     el('app').innerHTML = html;
+    document.body.classList.toggle('is-combat', sc === 'combat');
     if (sc === 'combat' && App.combat && FX()) {
       FX().drawArrows(App.combat, null);
     }
@@ -938,7 +1115,7 @@
       enemyName: en.name, enemyHp: en.hp, enemyDeck: edeck, aggr: en.aggr,
       locKey: en.loc, locIdx: Gm.pickLocIdx(r, en.loc), extraWin: en.extraWin || null
     });
-    App.combat = { state: st, enc: en, phase: 'p', sel: null, eqSel: null, tgtNeed: null, press: {}, blocks: {}, blkSel: null, incoming: [], msg: '', pvUid: null, busy: false };
+    App.combat = { state: st, enc: en, phase: 'p', step: 'main', react: null, sel: null, eqSel: null, tgtNeed: null, press: {}, blocks: {}, blkSel: null, incoming: [], msg: '', pvUid: null, busy: false };
     E.startTurn(st, 'p');
     App.screen = 'combat';
     render();
@@ -960,9 +1137,11 @@
     var fromRect = cardRectInCombat(uid);
     var snap = FX() ? FX().snapshot(st) : null;
     var r = E.playCard(st, 'p', uid, tgtUid);
+    var hp = inst ? handPlayable(c, inst) : { ok: false, why: 'Karte nicht auf der Hand.' };
+    if (!hp.ok && !(r.need && tgtUid)) { c.msg = hp.why; clearSel(c); render(); return; }
     if (r.need && !tgtUid) {
       c.sel = uid; c.tgtNeed = r.need;
-      c.msg = r.need === 'own' ? 'Eigene Person als Ziel antippen.' : 'Gegnerische Person als Ziel antippen.';
+      c.msg = r.need === 'own' ? 'Eigenes Wesen als Ziel antippen.' : 'Gegnerisches Wesen als Ziel antippen.';
       render(); return;
     }
     if (!r.ok) { c.msg = r.why; render(); return; }
@@ -1010,8 +1189,18 @@
   function runEnemyTurn() {
     var c = App.combat, st = c.state;
     if (!c || st.over) return;
-    c.phase = 'e'; c.busy = true; c.enemySkip = false; clearSel(c); c.press = {}; c.incoming = [];
+    c.phase = 'e'; c.busy = true; c.enemySkip = false; c.react = null; clearSel(c); c.press = {}; c.incoming = [];
     var delay = function (base) { return c.enemySkip ? 0 : (FX() ? FX().stepMs(base) : animMs()); };
+
+    // Reaktionsfenster: nur anhalten, wenn ein schneller Zauber spielbar ist
+    function reaction(label, next) {
+      if (!App.combat || App.combat !== c || st.over) { c.busy = false; render(); return; }
+      if (!playerHasFast(c)) { next(); return; }
+      c.busy = false; clearSel(c);
+      c.react = { label: label, next: function () { c.busy = true; next(); } };
+      c.msg = '';
+      render();
+    }
 
     var step0 = FX() ? FX().snapshot(st) : null;
     E.startTurn(st, 'e');
@@ -1036,9 +1225,10 @@
           });
         }
         if (st.over) { c.busy = false; render(); return; }
-        var d = delay(440);
-        if (d <= 0) nextPlay();
-        else c.enemyTimer = setTimeout(nextPlay, d);
+        var d = delay(800);
+        var after = function () { reaction('Nach „' + acted.base.name + '“', nextPlay); };
+        if (d <= 0) after();
+        else c.enemyTimer = setTimeout(after, d);
       } else {
         doAttackStep();
       }
@@ -1047,33 +1237,44 @@
     function doAttackStep() {
       if (!App.combat || App.combat !== c || st.over) { c.busy = false; render(); return; }
       var atks = E.aiChooseAttackers(st, 'e', st.aggr);
-      if (atks.length && st.p.board.some(function (u) { return !u.exhausted; })) {
-        c.incoming = atks; c.blocks = {}; c.blkSel = null; c.phase = 'block'; c.busy = false;
-        c.msg = 'Gegner greift an!';
-        render();
-        if (FX()) FX().banner('Blocken!', atks.length + ' Angreifer', 'block');
-        return;
-      }
-      if (atks.length) {
-        c.incoming = atks;
-        c.msg = st.e.name + ' greift mit ' + atks.length + ' Person(en) an!';
-        render();
-        var d2 = delay(380);
-        var resolveNow = function () {
-          var snap = FX() ? FX().snapshot(st) : null;
-          E.resolveAttack(st, 'e', atks, {});
-          render();
-          if (FX() && snap) FX().diffAndPlay(snap, st);
-          var d3 = delay(320);
-          if (d3 <= 0) finishEnemyTurn(); else c.enemyTimer = setTimeout(finishEnemyTurn, d3);
-        };
-        if (d2 <= 0) resolveNow(); else c.enemyTimer = setTimeout(resolveNow, d2);
-        return;
-      }
-      finishEnemyTurn();
+      if (!atks.length) { finishEnemyTurn(); return; }
+      c.incoming = atks;
+      st.phase = 'combat';
+      c.msg = st.e.name + ' greift mit ' + atks.length + ' Wesen an!';
+      render();
+      if (FX()) FX().banner('Angriff!', atks.length + ' Angreifer', 'atk');
+      var d2 = delay(760);
+      var declared = function () {
+        reaction('Nach der Angreifer-Erklärung', function () {
+          if (st.p.board.some(function (u) { return !u.exhausted; }) && c.incoming.some(function (u) { return st.e.board.some(function (x) { return x.uid === u; }); })) {
+            c.blocks = {}; c.blkSel = null; c.phase = 'block'; c.busy = false;
+            c.msg = 'Gegner greift an!';
+            render();
+            if (FX()) FX().banner('Blocken!', c.incoming.length + ' Angreifer', 'block');
+            return;
+          }
+          resolveEnemyAttack();
+        });
+      };
+      if (d2 <= 0) declared(); else c.enemyTimer = setTimeout(declared, d2);
     }
 
-    var d0 = delay(420);
+    function resolveEnemyAttack() {
+      if (!App.combat || App.combat !== c) return;
+      c.phase = 'e'; c.busy = true;
+      var snap = FX() ? FX().snapshot(st) : null;
+      var atks = c.incoming.filter(function (u) { return st.e.board.some(function (x) { return x.uid === u; }); });
+      var blocks = {};
+      Object.keys(c.blocks || {}).forEach(function (a) { if (atks.indexOf(a) >= 0 && st.p.board.some(function (x) { return x.uid === c.blocks[a]; })) blocks[a] = c.blocks[a]; });
+      if (atks.length) E.resolveAttack(st, 'e', atks, blocks);
+      render();
+      if (FX() && snap) FX().diffAndPlay(snap, st);
+      var d3 = delay(640);
+      if (d3 <= 0) finishEnemyTurn(); else c.enemyTimer = setTimeout(finishEnemyTurn, d3);
+    }
+    c.resolveEnemyAttack = resolveEnemyAttack;
+
+    var d0 = delay(820);
     if (d0 <= 0) nextPlay(); else c.enemyTimer = setTimeout(nextPlay, d0);
   }
 
@@ -1105,7 +1306,7 @@
     var t = ev.target.closest('[data-act]');
     if (!t) {
       // Klick auf eigenes Feld mit ausgewählter Handkarte -> direkt ausspielen!
-      if (App.combat && App.combat.phase === 'p' && !App.combat.busy && App.combat.sel && !App.combat.tgtNeed && ev.target.closest('.field.p')) {
+      if (App.combat && canPlayNow(App.combat) && App.combat.sel && !App.combat.tgtNeed && ev.target.closest('.field.p')) {
         tryPlay(App.combat, App.combat.sel, null);
       }
       return;
@@ -1118,6 +1319,11 @@
     if (act === 'ovl') { App.ovl = t.dataset.o; render(); return; }
     if (act === 'rtab') { App.ui.rulesTab = t.dataset.t; render(); return; }
     if (act === 'cfilter') { App.ui.colFilter = t.dataset.f; render(); return; }
+    if (act === 'fullscreen') { toggleFullscreen(); return; }
+    if (act === 'railtoggle') { App.ui.railOpen = !App.ui.railOpen; render(); return; }
+    if (act === 'ablage') { App.ui.ablageSide = t.dataset.side; App.ovl = 'ablage'; render(); return; }
+    if (act === 'locpanel') { if (App.combat) { App.combat.locOpen = !App.combat.locOpen; render(); } return; }
+    if (act === 'locclose') { if (App.combat) { App.combat.locOpen = false; render(); } return; }
     if (act === 'setspeed') { App.meta.prefs.speed = t.dataset.v; render(); return; }
     if (act === 'setfx') { App.meta.prefs.fx = t.dataset.v; render(); return; }
     if (act === 'wipe') { localStorage.removeItem(Gm.META_KEY); App.meta = Gm.newMeta(); App.run = null; App.combat = null; App.ovl = null; App.screen = 'menu'; render(); return; }
@@ -1184,6 +1390,7 @@
       render(); return;
     }
     if (c.busy) return;
+    if (act === 'reactgo' && c.react) { var nx = c.react.next; c.react = null; clearSel(c); c.msg = ''; nx(); return; }
 
     if (act === 'cancelsel') { clearSel(c); c.msg = ''; render(); return; }
     if (act === 'eqinspect') {
@@ -1197,10 +1404,10 @@
     }
     if (act === 'reequip') {
       App.ovl = null; c.eqSel = t.dataset.uid; c.sel = null; c.tgtNeed = null;
-      c.msg = 'Eigene Person zum Umrüsten antippen.'; render(); return;
+      c.msg = 'Eigenes Wesen zum Umrüsten antippen.'; render(); return;
     }
 
-    if (act === 'hand' && c.phase === 'p') {
+    if (act === 'hand' && canPlayNow(c)) {
       var uid = t.dataset.uid;
       c.pvUid = uid; c.eqSel = null;
       if (c.sel === uid) { tryPlay(c, uid, null); return; }
@@ -1210,26 +1417,26 @@
       var base = inst ? C[inst.id] : null;
       if (chk.ok && base && base.tgt) {
         c.tgtNeed = base.tgt;
-        c.msg = base.tgt === 'own' ? 'Eigene Person als Ziel antippen.' : 'Gegnerische Person als Ziel antippen.';
+        c.msg = base.tgt === 'own' ? 'Eigenes Wesen als Ziel antippen.' : 'Gegnerisches Wesen als Ziel antippen.';
       } else {
         c.msg = chk.ok ? 'Nochmal antippen, aufs Feld tippen oder ziehen zum Ausspielen.' : chk.why;
       }
       render(); return;
     }
-    if (act === 'playbtn' && c.phase === 'p' && c.sel) { tryPlay(c, c.sel, null); return; }
+    if (act === 'playbtn' && canPlayNow(c) && c.sel) { tryPlay(c, c.sel, null); return; }
 
     if (act === 'seleq' && c.phase === 'p') {
       var eqUid = t.dataset.uid;
       c.pvUid = eqUid; c.sel = null; c.tgtNeed = null;
       c.eqSel = c.eqSel === eqUid ? null : eqUid;
-      c.msg = c.eqSel ? 'Eigene Person zum Ausrüsten/Umrüsten antippen.' : '';
+      c.msg = c.eqSel ? 'Eigenes Wesen zum Ausrüsten/Umrüsten antippen.' : '';
       render(); return;
     }
 
     if (act === 'unit') {
       var side = t.dataset.side, uUid = t.dataset.uid;
       c.pvUid = uUid;
-      if (c.phase === 'p') {
+      if (c.phase !== 'block' || c.tgtNeed) {
         if (c.eqSel && side === 'p') {
           var snapEq = FX() ? FX().snapshot(st) : null;
           var req = E.equipTo(st, 'p', c.eqSel, uUid);
@@ -1245,6 +1452,11 @@
         if (side === 'p') {
           var u = st.p.board.filter(function (x) { return x.uid === uUid; })[0];
           if (!u) return;
+          if (c.phase !== 'p' || c.react) { render(); return; }
+          if (c.step !== 'atk') {
+            if (E.canAttack(st, 'p', u)) c.msg = 'Angreifer werden in der Angriffsphase gewählt: „Phase beenden › Angriff“.';
+            render(); return;
+          }
           if (!E.canAttack(st, 'p', u)) {
             c.msg = u.fresh ? 'Frisch gespielt: kann erst nächste Runde angreifen (blocken schon).' : (u.exhausted ? 'Erschöpft.' : 'Kann nicht angreifen.');
           } else {
@@ -1262,7 +1474,7 @@
           else { c.blkSel = c.blkSel === uUid ? null : uUid; c.msg = c.blkSel ? 'Jetzt den Angreifer antippen.' : ''; }
           render(); return;
         } else if (side === 'e') {
-          if (c.incoming.indexOf(uUid) < 0) { c.msg = 'Diese Person greift nicht an.'; render(); return; }
+          if (c.incoming.indexOf(uUid) < 0) { c.msg = 'Dieses Wesen greift nicht an.'; render(); return; }
           var att = st.e.board.filter(function (x) { return x.uid === uUid; })[0];
           if (c.blocks[uUid] && !c.blkSel) { delete c.blocks[uUid]; c.msg = ''; }
           else if (!c.blkSel) { c.msg = 'Erst einen eigenen Blocker antippen.'; }
@@ -1283,8 +1495,10 @@
     if (act === 'attack' && c.phase === 'p') {
       var list = Object.keys(c.press); if (!list.length) return;
       var snapA = FX() ? FX().snapshot(st) : null;
+      if (c.step !== 'atk') return;
       c.press = {}; clearSel(c);
       E.resolveAttack(st, 'p', list, E.aiChooseBlocks(st, 'e', list));
+      c.step = 'main2'; st.phase = 'main2';
       render();
       if (FX() && snapA) { FX().banner('Angriff!', list.length + ' Angreifer', 'atk'); FX().diffAndPlay(snapA, st); }
       return;
@@ -1292,10 +1506,16 @@
     if (act === 'sold' && c.phase === 'p') { var s1 = FX() && FX().snapshot(st); var rsold = E.activateSold(st, 'p', t.dataset.uid); c.msg = rsold.ok ? '' : rsold.why; render(); if (rsold.ok && s1) FX().diffAndPlay(s1, st); return; }
     if (act === 'holdv' && c.phase === 'p') { var s2 = FX() && FX().snapshot(st); var rhv = E.holdVerfall(st, 'p', t.dataset.uid); c.msg = rhv.ok ? '' : rhv.why; render(); if (rhv.ok && s2) FX().diffAndPlay(s2, st); return; }
     if (act === 'deepensb' && c.phase === 'p') { var s3 = FX() && FX().snapshot(st); var rds = E.deepenSeelenbann(st, 'p', t.dataset.uid); c.msg = rds.ok ? '' : rds.why; render(); if (rds.ok && s3) FX().diffAndPlay(s3, st); return; }
-    if (act === 'locact' && c.phase === 'p') { var s4 = FX() && FX().snapshot(st); var rla = E.triggerLoc(st, 'p', c.pvUid); c.msg = rla.ok ? '' : rla.why; render(); if (rla.ok && FX()) { FX().locFlash(); if (s4) FX().diffAndPlay(s4, st); } return; }
+    if (act === 'locact' && c.phase === 'p') { var s4 = FX() && FX().snapshot(st); var rla = E.triggerLoc(st, 'p', c.pvUid); c.msg = rla.ok ? '' : rla.why; if (rla.ok) c.locOpen = false; render(); if (rla.ok && FX()) { FX().locFlash(); if (s4) FX().diffAndPlay(s4, st); } return; }
+    if (act === 'nextphase' && c.phase === 'p') {
+      clearSel(c); c.msg = '';
+      if (c.step === 'main') { c.step = 'atk'; st.phase = 'combat'; if (FX()) FX().banner('Angriff', 'Angreifer wählen', 'atk'); }
+      else if (c.step === 'atk') { c.step = 'main2'; c.press = {}; st.phase = 'main2'; if (FX()) FX().banner('Hauptphase', 'Nach dem Kampf', 'player'); }
+      render(); return;
+    }
     if (act === 'endturn' && c.phase === 'p') {
       var s5 = FX() && FX().snapshot(st);
-      clearSel(c); c.press = {};
+      clearSel(c); c.press = {}; c.step = 'main';
       E.endTurn(st, 'p');
       if (st.over) { render(); if (s5) FX().diffAndPlay(s5, st); return; }
       c.busy = true; render(); if (s5) FX().diffAndPlay(s5, st);
@@ -1303,12 +1523,14 @@
       return;
     }
     if (act === 'confirmblk' && c.phase === 'block') {
-      var snapB = FX() ? FX().snapshot(st) : null;
-      E.resolveAttack(st, 'e', c.incoming, c.blocks);
-      render();
-      if (FX() && snapB) FX().diffAndPlay(snapB, st);
-      var bd = FX() ? FX().stepMs(360) : animMs();
-      if (bd <= 0) finishEnemyTurn(); else setTimeout(finishEnemyTurn, bd);
+      clearSel(c);
+      if (playerHasFast(c)) {
+        c.phase = 'e'; c.busy = false;
+        c.react = { label: 'Nach dem Blocken, vor dem Kampfschaden', next: function () { c.resolveEnemyAttack(); } };
+        render();
+        return;
+      }
+      c.resolveEnemyAttack();
       return;
     }
     if (act === 'clearblk' && c.phase === 'block') { c.blocks = {}; c.blkSel = null; c.msg = ''; render(); return; }
@@ -1333,7 +1555,7 @@
 
   // Doppelklick auf Handkarte -> sofort ausspielen
   document.addEventListener('dblclick', function (ev) {
-    var c = App.combat; if (!c || c.busy || c.phase !== 'p') return;
+    var c = App.combat; if (!c || !canPlayNow(c)) return;
     var hEl = ev.target.closest('[data-act="hand"]');
     if (hEl) { tryPlay(c, hEl.dataset.uid, null); }
   });
@@ -1370,7 +1592,7 @@
     if (!dragInfo || !App.combat) return;
     var c = App.combat;
     var ok = false;
-    if (dragInfo.kind === 'hand' && c.phase === 'p' && (ev.target.closest('.field.p') || ev.target.closest('[data-act="unit"]') || ev.target.closest('.mid'))) ok = true;
+    if (dragInfo.kind === 'hand' && canPlayNow(c) && (ev.target.closest('.field.p') || ev.target.closest('[data-act="unit"]') || ev.target.closest('.mid'))) ok = true;
     if (dragInfo.kind === 'atk' && c.phase === 'p' && (ev.target.closest('.mid') || ev.target.closest('.field.e'))) ok = true;
     if (dragInfo.kind === 'blk' && c.phase === 'block' && ev.target.closest('.field.e [data-act="unit"]')) ok = true;
     if (dragInfo.kind === 'equip' && c.phase === 'p' && ev.target.closest('.field.p [data-act="unit"]')) ok = true;
@@ -1381,7 +1603,7 @@
     var c = App.combat, st = c.state, d = dragInfo;
     dragInfo = null;
     document.querySelectorAll('.dragging,.drop-hi').forEach(function (x) { x.classList.remove('dragging', 'drop-hi'); });
-    if (d.kind === 'hand' && c.phase === 'p') {
+    if (d.kind === 'hand' && canPlayNow(c)) {
       ev.preventDefault();
       var tgtUnit = ev.target.closest('[data-act="unit"]');
       tryPlay(c, d.uid, tgtUnit ? tgtUnit.dataset.uid : null);
@@ -1398,7 +1620,7 @@
       if (!attEl) return;
       ev.preventDefault();
       var aUid = attEl.dataset.uid;
-      if (c.incoming.indexOf(aUid) < 0) { c.msg = 'Diese Person greift nicht an.'; render(); return; }
+      if (c.incoming.indexOf(aUid) < 0) { c.msg = 'Dieses Wesen greift nicht an.'; render(); return; }
       var att = st.e.board.filter(function (x) { return x.uid === aUid; })[0];
       var blk = st.p.board.filter(function (x) { return x.uid === d.uid; })[0];
       if (!blk || !att || !E.canBlock(st, 'p', blk, att)) { c.msg = 'Kann diesen Angreifer nicht blocken (Schleier / Schweben).'; render(); return; }
@@ -1427,6 +1649,55 @@
       if (App.combat) { clearSel(App.combat); App.combat.blkSel = null; App.combat.msg = ''; render(); }
     }
   });
+
+
+  /* ---------- Schlüsselwort-Tooltip (Großansicht): Hover, Fokus & Tap ---------- */
+  var kwTipFor = null, kwTipShownBy = null, kwTouchAt = 0;
+  document.addEventListener('touchstart', function () { kwTouchAt = Date.now(); }, true);
+  document.addEventListener('pointerdown', function (ev) { kwTouchAt = Date.now(); }, true);
+  /* .cf der Karte liegt über dem Inhalt (pointer-events), daher Treffer über Position bestimmen */
+  function kwPillAt(ev) {
+    if (ev.target.closest && ev.target.closest('.kwpill, .spd[data-kw]')) return ev.target.closest('.kwpill, .spd[data-kw]');
+    var cardEl = ev.target.closest && ev.target.closest('.card');
+    if (!cardEl || ev.clientX == null) return null;
+    var pills = cardEl.querySelectorAll('.kwpill, .spd[data-kw]');
+    for (var i = 0; i < pills.length; i++) {
+      var r = pills[i].getBoundingClientRect();
+      if (ev.clientX >= r.left && ev.clientX <= r.right && ev.clientY >= r.top && ev.clientY <= r.bottom) return pills[i];
+    }
+    return null;
+  }
+  function showKwTip(pill) {
+    var tip = document.getElementById('kwtip'); if (!tip) return;
+    var info = D.KEYWORDS[pill.dataset.kw];
+    var name = info ? info.name : pill.textContent, desc = (info && info.desc) || pill.dataset.tip || '';
+    tip.innerHTML = '<b>' + esc(name) + '</b><span>' + esc(desc) + '</span>';
+    tip.hidden = false;
+    var r = pill.getBoundingClientRect(), tw = tip.offsetWidth, th = tip.offsetHeight;
+    var left = Math.max(6, Math.min(window.innerWidth - tw - 6, r.left + r.width / 2 - tw / 2));
+    var top = r.top - th - 8; if (top < 6) top = r.bottom + 8;
+    tip.style.left = left + 'px'; tip.style.top = top + 'px';
+    kwTipFor = pill;
+  }
+  function hideKwTip() { var tip = document.getElementById('kwtip'); if (tip) tip.hidden = true; kwTipFor = null; }
+  document.addEventListener('mouseover', function (ev) {
+    var pill = kwPillAt(ev);
+    if (pill) { if (pill !== kwTipFor) showKwTip(pill); }
+    else if (kwTipFor && Date.now() - kwTouchAt > 1200 && !(ev.target.closest && ev.target.closest('.kwtip'))) hideKwTip();
+  });
+  document.addEventListener('click', function (ev) {
+    var pill = kwPillAt(ev);
+    if (pill) { ev.stopPropagation(); if (pill === kwTipFor && pill !== kwTipShownBy && Date.now() - kwTouchAt > 1200) hideKwTip(); else { showKwTip(pill); kwTipShownBy = pill; } return; }
+    if (kwTipFor && kwTipFor !== kwTipShownBy) hideKwTip();
+    kwTipShownBy = null;
+    // Ortswirkungs-Panel schließen bei Klick außerhalb
+    if (App.combat && App.combat.locOpen && !(ev.target.closest && (ev.target.closest('.locpanel') || ev.target.closest('.locmed')))) {
+      App.combat.locOpen = false; render();
+    }
+  }, true);
+  document.addEventListener('fullscreenchange', function () { render(); });
+  document.addEventListener('webkitfullscreenchange', function () { render(); });
+  window.addEventListener('scroll', function () { if (Date.now() - kwTouchAt > 1200) hideKwTip(); }, true);
 
   App.render = render;
   App.startCombat = startCombat;

@@ -109,6 +109,7 @@ function mkCombat(pIds, eIds, extra) {
   // Träger stirbt -> Ausrüstung fällt ab!
   u2.dmg = 5;
   st.e.hand = [{ uid: 'gp1', id: 'glutphiole', lvl: 0 }]; st.e.ash = 5;
+  st.active = 'e'; st.phase = 'main'; // Großer Zauber nur im eigenen Zug in der Hauptphase
   E.playCard(st, 'e', 'gp1', 'p2');
   ok(st.p.board.length === 1 && st.p.equips.length === 1 && !st.p.equips[0].bearer, 'Ausrüstung fällt beim Tod ab und bleibt frei liegen');
 })();
@@ -140,6 +141,7 @@ function mkCombat(pIds, eIds, extra) {
   // Wiederkehr
   var gz = { uid: 'gz', id: 'gruftzombie', lvl: 0, dmg: 0, fresh: false, exhausted: false };
   st.p.board = [gz]; st.e.hand = [{ uid: 'g', id: 'glutphiole', lvl: 0 }]; st.e.ash = 5;
+  st.active = 'e'; st.phase = 'main';
   E.playCard(st, 'e', 'g', 'gz');
   ok(st.p.board.length === 1 && st.p.board[0].returned && st.p.board[0].exhausted, 'Wiederkehr bringt Gruftzombie erschöpft mit 1 Stand zurück');
 
@@ -197,6 +199,32 @@ for (var s = 1; s <= 400; s++) {
 }
 ok(bad === 0, '400 Zufallskämpfe ohne NaN/Timeout (bad=' + bad + ')');
 
+// Zeitregeln (MTG-artig): Wesen/große Zauber nur in der eigenen Hauptphase, schnelle Zauber (Gerüchte) jederzeit
+(function () {
+  var st = mkCombat(['bauer', 'spiegeltrank', 'wein'], ['reisender']);
+  E.startTurn(st, 'p'); st.p.ash = 5;
+  st.p.hand = [{ uid: 'tb', id: 'bauer', lvl: 0 }, { uid: 'tw', id: 'wein', lvl: 0 }, { uid: 'ts', id: 'spiegeltrank', lvl: 0 }];
+  st.phase = 'combat';
+  var r1 = E.playCard(st, 'p', 'tb');
+  ok(!r1.ok && st.p.board.length === 0, 'Wesen außerhalb der Hauptphase wird abgelehnt');
+  var r2 = E.playCard(st, 'p', 'tw');
+  ok(!r2.ok, 'Großer Zauber außerhalb der Hauptphase wird abgelehnt');
+  var r3 = E.playCard(st, 'p', 'ts');
+  ok(r3.ok, 'Schneller Zauber in der eigenen Angriffsphase erlaubt');
+  st.phase = 'main2';
+  st.p.hand.push({ uid: 'tb2', id: 'bauer', lvl: 0 });
+  ok(E.playCard(st, 'p', 'tb2').ok, 'Wesen in der zweiten Hauptphase erlaubt');
+  // Gegnerzug
+  E.endTurn(st, 'p'); E.startTurn(st, 'e');
+  st.p.hand = [{ uid: 'tb3', id: 'bauer', lvl: 0 }, { uid: 'ts3', id: 'spiegeltrank', lvl: 0 }, { uid: 'tw3', id: 'wein', lvl: 0 }];
+  st.p.ash = 5;
+  ok(!E.playCard(st, 'p', 'tb3').ok, 'Wesen im gegnerischen Zug wird abgelehnt');
+  ok(!E.playCard(st, 'p', 'tw3').ok, 'Großer Zauber im gegnerischen Zug wird abgelehnt');
+  ok(E.playCard(st, 'p', 'ts3').ok, 'Schneller Zauber im gegnerischen Zug funktioniert');
+  ok(E.speedLabel({ id: 'spiegeltrank' }) === 'Schneller Zauber' && E.speedLabel({ id: 'wein' }) === 'Großer Zauber', 'Tempo-Kennzeichnung groß/schnell');
+})();
+
 console.log('Regeltests:', pass, 'OK,', fail, 'FAIL');
 if (fail > 0) process.exit(1);
 console.log('ALLE REGELTESTS OK');
+

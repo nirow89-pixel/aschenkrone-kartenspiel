@@ -7,5 +7,5 @@
 - **4 Start-Herkünfte** decken alle **7 Hauptfraktionen** ab (Nebelwanderer, Ascheadel, Grabrufer, Tempelwächter).
 - **Gebiet I:** 8 Kämpfe (inkl. Endkampf gegen Morhild Aschgebein), 2 Händler (Maera & Branna), 2 Ereignisse, plus **Deck-Editor** zwischen den Kämpfen.
 - **Ortswirkungen:** Jeder Kampfplatz bringt eine aktive Wirkung für beide Seiten mit; manche lassen sich direkt über den Knopf im Kampf-HUD auslösen.
-- **Ausrüstung:** Ausspielen legt sie auf die Ausrüstungsleiste; anklicken und dann eine eigene Person wählen legt sie an oder rüstet um. Fällt der Träger, bleibt die Ausrüstung frei liegen.
+- **Ausrüstung:** Ausspielen legt sie auf die Ausrüstungsleiste; anklicken und dann eine eigenes Wesen wählen legt sie an oder rüstet um. Fällt der Träger, bleibt die Ausrüstung frei liegen.
 - **Ausführliche Regeln:** direkt im Spiel unter **Regeln & Mechaniken** oder in `MECHANIKEN.md`.

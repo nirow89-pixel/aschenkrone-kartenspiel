@@ -20,8 +20,8 @@
   FX.stepMs = function (base) {
     var p = prefs();
     if (p.speed === 'off') return 0;
-    if (p.speed === 'fast') return Math.round((base || 420) * 0.35);
-    return base || 420;
+    if (p.speed === 'fast') return Math.round((base || 420) * 0.6);
+    return Math.round((base || 420) * 1.75);
   };
 
   function combatRoot() { return document.querySelector('.combat'); }
@@ -127,16 +127,27 @@
     b.className = 'fx-banner ' + (tone || 'neutral');
     b.innerHTML = '<b>' + title + '</b>' + (sub ? '<span>' + sub + '</span>' : '');
     l.appendChild(b);
-    setTimeout(function () { if (b.parentNode) b.parentNode.removeChild(b); }, 1050);
+    var bd = prefs().speed === 'fast' ? 1100 : 1850;
+    b.style.animationDuration = bd + 'ms';
+    setTimeout(function () { if (b.parentNode) b.parentNode.removeChild(b); }, bd);
   };
 
   /* ---------- Ortswirkung-Aufblitzen ---------- */
   FX.locFlash = function () {
     if (fxMode() === 'off') return;
-    var lb = document.querySelector('.locbar'); if (!lb) return;
+    var lb = document.querySelector('.locmed') || document.querySelector('.locbar'); if (!lb) return;
     lb.classList.remove('fx-loc-flash');
     void lb.offsetWidth;
     lb.classList.add('fx-loc-flash');
+    var root = combatRoot(), l = fxLayer();
+    if (root && l && fxMode() === 'full') {
+      var r = relRect(lb, root);
+      var ring = document.createElement('div');
+      ring.className = 'fx-loc-ring';
+      ring.style.left = r.cx + 'px'; ring.style.top = r.cy + 'px';
+      l.appendChild(ring);
+      setTimeout(function () { if (ring.parentNode) ring.parentNode.removeChild(ring); }, 900);
+    }
   };
 
   /* ---------- Treffer-Shake & Clash ---------- */
