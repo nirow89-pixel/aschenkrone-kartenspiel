@@ -31,6 +31,24 @@ async function testMapPinClickOnly(page) {
   }
 }
 
+// Einen sichtbaren Punkt der unter einem Träger liegenden Ausrüstung anklicken
+async function clickUnderEquip(page, sel) {
+  const pt = await page.evaluate(sel => {
+    const e = document.querySelector(sel);
+    if (!e) return null;
+    const r = e.getBoundingClientRect();
+    for (let y = r.top + 1; y < r.bottom; y += 1) {
+      for (let x = r.right - 1; x > r.left; x -= 2) {
+        const hit = document.elementFromPoint(x, y);
+        if (hit && hit.closest('.eq-under') === e) return { x: x - r.left, y: y - r.top };
+      }
+    }
+    return null;
+  }, sel);
+  if (!pt) throw new Error('Keine anklickbare Stelle an angelegter Ausrüstung: ' + sel);
+  await page.click(sel, { position: pt });
+}
+
 async function testCombatFeel(page) {
   // Hand-Hover & Unspielbar-Tooltip prüfen
   await page.evaluate(() => {
@@ -96,7 +114,7 @@ async function testCombatFeel(page) {
   await page.hover('.unit-stack.has-eq');
   await page.waitForTimeout(240);
   await shot(page, '08-ausruestung-faecher', false);
-  await page.click('.eq-under[data-uid="eq2"]', { position: { x: 75, y: 12 } });
+  await clickUnderEquip(page, '.eq-under[data-uid="eq2"]');
   const inspectVisible = await page.locator('.inspect-wrap .card.lg').isVisible();
   if (!inspectVisible) throw new Error('Klick auf Ausrüstung öffnet keine Großansicht');
   await page.keyboard.press('Escape');
@@ -171,7 +189,7 @@ async function testMobileViewport(browser, errs) {
     AKAPP.render();
   });
   // Erster Tap auf Ausrüstung fächert mobil auf
-  await page.click('.eq-under[data-uid="meq1"]', { position: { x: 60, y: 6 } });
+  await clickUnderEquip(page, '.eq-under[data-uid="meq1"]');
   const isFanned = await page.locator('.unit-stack.fanned').count();
   if (isFanned !== 1) throw new Error('Mobil: Tap auf Ausrüstung hat nicht aufgefächert');
   // Tap auf Einheit markiert sie als Angreifer (erst in die Angriffsphase wechseln)
@@ -494,4 +512,187 @@ async function playFullRunInBrowser(page, originId, takeShots) {
   await b.close();
   if (errs.length) { console.error('FEHLER Zeitregeln:', errs); process.exit(1); }
   console.log('Zeitregeln-E2E OK: Phasen manuell, Wesen in Angriffsphase abgelehnt, schneller Zauber im Reaktionsfenster (' + reactLabel.trim().slice(0, 40) + '…), Tempo-Tooltip.');
+})().catch(e => { console.error(e); process.exit(1); });
+
+/* ---- Kampfreihen, freie Ausrüstung und Kampfbildschirm ohne Seiten-Scrollen ---- */
+(async () => {
+  const assert = require('assert');
+  const b = await chromium.launch({ executablePath: '/usr/bin/google-chrome' });
+  const errs = [];
+  async function open(w, h) {
+    const page = await b.newPage({ viewport: { width: w, height: h }, hasTouch: w < 500 });
+    page.on('console', m => { if (m.type() === 'error') errs.push(m.text()); });
+    page.on('pageerror', e => errs.push(e.message));
+    await page.goto('file://' + path.join(ROOT, 'index.html'));
+    await page.click('[data-act="origin"][data-id="nebelwanderer"]');
+    await page.click('[data-act="start"]');
+    await page.evaluate(() => {
+      AKAPP.run.step = 1; AKAPP.startCombat();
+      const st = AKAPP.combat.state;
+      const u = (uid, id, row) => ({ uid, id, row, lvl: 0, dmg: 0, verfall: 0, fresh: false, exhausted: false });
+      st.p.ash = 10;
+      st.p.board = [u('rf', 'schildwache', 'front'), u('rb', 'waldhueter', 'back')];
+      st.e.board = [u('ef', 'burgwache', 'front'), u('eb', 'skelett_bogen', 'back')];
+      st.p.equips = [
+        { uid: 'qa', id: 'aschenschild', lvl: 0, bearer: 'rf' },
+        { uid: 'qf1', id: 'aschenklinge', lvl: 0, bearer: null },
+        { uid: 'qf2', id: 'glutring', lvl: 0, bearer: null }
+      ];
+      st.e.equips = [{ uid: 'qe', id: 'knochenhandschuh', lvl: 0, bearer: null }];
+      st.p.hand = [
+        { uid: 'ha', id: 'reisender', lvl: 0 },
+        { uid: 'hb', id: 'reisender', lvl: 0 },
+        { uid: 'hc', id: 'reisender', lvl: 0 }
+      ];
+      AKAPP.render();
+    });
+    await waitImgs(page);
+    await page.mouse.move(1, 1);
+    await page.waitForTimeout(250);
+    return page;
+  }
+
+  const page = await open(1280, 720);
+  const rows = await page.evaluate(() => Array.from(document.querySelectorAll('.field')).map(f => ({
+    side: f.dataset.field,
+    rows: Array.from(f.querySelectorAll('.rowzone')).map(z => z.dataset.row)
+  })));
+  assert.deepStrictEqual(rows, [{ side: 'e', rows: ['back', 'front'] }, { side: 'p', rows: ['front', 'back'] }]);
+  assert.strictEqual(await page.locator('.field.p .rowzone.back [data-uid="rb"]').count(), 1);
+  assert.strictEqual(await page.locator('.field.e .rowzone.back [data-uid="eb"]').count(), 1);
+
+  const eq = await page.evaluate(() => ['p', 'e'].map(k => {
+    const f = document.querySelector('.field.' + k).getBoundingClientRect();
+    const unit = document.querySelector('.field.' + k + ' [data-act="unit"]').getBoundingClientRect();
+    const cards = Array.from(document.querySelectorAll('.field.' + k + ' .eqrack .card.free-eq'));
+    const zs = document.querySelectorAll('.field.' + k + ' .rowzone');
+    const back = document.querySelector('.field.' + k + ' .rowzone.back').getBoundingClientRect();
+    return {
+      k, ids: cards.map(c => c.dataset.uid),
+      real: cards.every(c => !!c.querySelector('.art img') && !!c.querySelector('.banner')),
+      smaller: cards.every(c => c.getBoundingClientRect().width < unit.width),
+      edge: cards.every(c => {
+        const r = c.getBoundingClientRect();
+        return k === 'p' ? Math.abs(f.bottom - r.bottom) <= 18 && r.top >= back.top - 18
+                         : Math.abs(r.top - f.top) <= 18 && r.bottom <= back.bottom + 18;
+      })
+    };
+  }));
+  assert.deepStrictEqual(eq[0].ids, ['qf1', 'qf2']);
+  assert.deepStrictEqual(eq[1].ids, ['qe']);
+  eq.forEach(x => assert(x.real && x.smaller && x.edge, 'Freie Ausrüstung falsch dargestellt: ' + JSON.stringify(x)));
+
+  await page.click('.eqrack.p [data-uid="qf1"]');
+  assert(await page.locator('.inspect-wrap .card.lg').isVisible(), 'Freie eigene Ausrüstung öffnet keine Großansicht');
+  await page.keyboard.press('Escape');
+  await page.click('.field.p [data-act="unit"][data-uid="rb"]');
+  assert.strictEqual(await page.evaluate(() => AKAPP.combat.state.p.equips.find(q => q.uid === 'qf1').bearer), 'rb');
+
+  await page.evaluate(() => { AKAPP.combat.state.p.ash = 10; AKAPP.render(); });
+  await page.dragAndDrop('.eqrack.p [data-uid="qf2"]', '.field.p [data-act="unit"][data-uid="rf"]');
+  assert.strictEqual(await page.evaluate(() => AKAPP.combat.state.p.equips.find(q => q.uid === 'qf2').bearer), 'rf');
+  assert.strictEqual(await page.locator('.eqrack.p .card.free-eq').count(), 0);
+
+  await page.click('.eqrack.e [data-uid="qe"]');
+  assert(await page.locator('.inspect-wrap .card.lg').isVisible(), 'Freie gegnerische Ausrüstung öffnet keine Großansicht');
+  await page.keyboard.press('Escape');
+
+  await page.evaluate(() => { AKAPP.combat.state.p.ash = 10; AKAPP.render(); });
+  await page.dragAndDrop('#hand [data-uid="ha"]', '.field.p .rowzone.back .zone-cards', { targetPosition: { x: 15, y: 15 } });
+  const rowOf = uid => page.evaluate(uid => { const u = AKAPP.combat.state.p.board.find(x => x.uid === uid); return u && u.row; }, uid);
+  assert.strictEqual(await rowOf('ha'), 'back');
+  await page.click('#hand [data-uid="hb"]');
+  await page.click('.field.p .rowzone.back .zone-label');
+  assert.strictEqual(await rowOf('hb'), 'back');
+  await page.dblclick('#hand [data-uid="hc"]');
+  assert.strictEqual(await rowOf('hc'), 'front');
+
+  await page.evaluate(() => {
+    AKAPP.combat.state.p.board.forEach(u => { u.fresh = false; });
+    AKAPP.combat.pvUid = null; AKAPP.render();
+  });
+  await page.dragAndDrop('.field.p [data-act="unit"][data-uid="rf"]', '.field.p .rowzone.back .zone-cards', { targetPosition: { x: 15, y: 15 } });
+  assert.strictEqual(await rowOf('rf'), 'back');
+  await page.evaluate(() => { AKAPP.combat.pvUid = 'rf'; AKAPP.render(); });
+  assert(await page.locator('[data-act="moverow"]').isDisabled(), 'Wechsel-Button nach Reihenwechsel nicht gesperrt');
+  assert.strictEqual(await rowOf('rf'), 'back', 'Zweiter Reihenwechsel wurde nicht verhindert');
+
+  // Nicht durch Hover verändertes, noch nicht verschobenes Wesen über den Button wechseln
+  await page.evaluate(() => { AKAPP.combat.pvUid = 'rb'; AKAPP.render(); });
+  await page.click('[data-act="moverow"]');
+  assert.strictEqual(await rowOf('rb'), 'front');
+  assert.deepStrictEqual(await page.evaluate(() => {
+    const st = AKAPP.combat.state, u = id => st.p.board.find(x => x.uid === id);
+    return [AKENGINE.canAttack(st, 'p', u('rb')), AKENGINE.canAttack(st, 'p', u('ha')), AKENGINE.canAttack(st, 'p', u('hc'))];
+  }), [false, false, true]);
+
+  await page.evaluate(() => {
+    const c = AKAPP.combat;
+    c.phase = 'block'; c.incoming = ['eb', 'ef']; c.blocks = { eb: 'hc', ef: 'rb' };
+    AKAPP.render();
+  });
+  await page.waitForTimeout(300);
+  assert((await page.locator('#fx-arrows path').count()) >= 2, 'Blockpfeile zwischen den Reihen fehlen');
+  const align = await page.evaluate(() => {
+    const center = id => { const r = document.querySelector('.bf [data-act="unit"][data-uid="' + id + '"]').getBoundingClientRect(); return r.left + r.width / 2; };
+    return Math.max(Math.abs(center('eb') - center('hc')), Math.abs(center('ef') - center('rb')));
+  });
+  assert(align <= 3, 'Blockpaare über beide Reihen nicht ausgerichtet: ' + align);
+  await page.close();
+
+  for (const [w, h] of [[1280, 720], [1366, 768], [1920, 1080], [2560, 1440], [412, 915]]) {
+    const p = await open(w, h);
+    for (const crowded of [false, true]) {
+      await p.evaluate(crowded => {
+        const st = AKAPP.combat.state;
+        const u = (uid, id, row) => ({ uid, id, row, lvl: 0, dmg: 0, verfall: 0, fresh: false, exhausted: false });
+        const n = crowded ? 6 : 3;
+        st.p.board = Array.from({ length: n }, (_, i) => u('vp' + i, 'schildwache', crowded ? 'front' : (i % 2 ? 'back' : 'front')));
+        st.e.board = Array.from({ length: n }, (_, i) => u('ve' + i, 'burgwache', i % 2 ? 'back' : 'front'));
+        st.p.equips = [
+          { uid: 'vq1', id: 'aschenschild', lvl: 0, bearer: 'vp0' },
+          { uid: 'vq2', id: 'aschenklinge', lvl: 0, bearer: null },
+          { uid: 'vq3', id: 'glutring', lvl: 0, bearer: null }
+        ];
+        st.p.hand = Array.from({ length: crowded ? 10 : 6 }, (_, i) => ({ uid: 'vh' + i, id: 'reisender', lvl: 0 }));
+        AKAPP.render();
+      }, crowded);
+      await p.waitForTimeout(250);
+      const m = await p.evaluate(() => {
+        const bad = [];
+        const selectors = ['.bf', '.rowzone', '.hud', '.ehand', '.pile', '.hand .card', '.cb-side', '.cb-acts [data-act="nextphase"]', '.field [data-act="unit"]', '.free-eq'];
+        selectors.forEach(sel => {
+          const all = document.querySelectorAll(sel);
+          if (!all.length) bad.push('fehlt: ' + sel);
+          all.forEach(e => {
+            const r = e.getBoundingClientRect();
+            if (r.width <= 0 || r.height <= 0 || r.left < -1 || r.top < -1 || r.right > innerWidth + 1 || r.bottom > innerHeight + 1) {
+              bad.push(sel + ' ' + [r.left, r.top, r.right, r.bottom].map(Math.round).join(','));
+            }
+          });
+        });
+        document.querySelectorAll('.free-eq').forEach(q => {
+          const a = q.getBoundingClientRect();
+          document.querySelectorAll('.field [data-act="unit"]').forEach(u => {
+            const c = u.getBoundingClientRect();
+            const iw = Math.min(a.right, c.right) - Math.max(a.left, c.left);
+            const ih = Math.min(a.bottom, c.bottom) - Math.max(a.top, c.top);
+            if (iw > 2 && ih > 2) bad.push('Freie Ausrüstung überdeckt Wesen');
+          });
+        });
+        return {
+          sh: document.documentElement.scrollHeight, sw: document.documentElement.scrollWidth,
+          bh: document.body.scrollHeight, bw: document.body.scrollWidth,
+          w: innerWidth, h: innerHeight, bad
+        };
+      });
+      const label = w + '×' + h + (crowded ? ' (volles Feld)' : '');
+      assert(m.sh <= m.h && m.sw <= m.w && m.bh <= m.h && m.bw <= m.w, label + ': Seite scrollt ' + JSON.stringify(m));
+      assert.deepStrictEqual(m.bad, [], label + ': Elemente außerhalb oder überdeckt');
+    }
+    await p.close();
+  }
+  await b.close();
+  assert.deepStrictEqual(errs, [], 'Konsolenfehler im Reihen-/Layout-Test');
+  console.log('Reihen-E2E OK: Vorder-/Hinterreihe, freie Ausrüstung, 5 Viewport-Größen ohne Seiten-Scrollen (0 Konsolenfehler).');
 })().catch(e => { console.error(e); process.exit(1); });

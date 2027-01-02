@@ -1697,3 +1697,351 @@ h1, h2, h3, .btn, button.btn, .nav-btn { font-family: Cinzel, Georgia, serif; }
 .dart.locked-dart img { object-position: center; filter: grayscale(.55) brightness(.68); }
 .thumb-lock { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; pointer-events: none; color: #eee2c9; }
 .thumb-lock svg { width: 32px; height: 32px; padding: 7px; border-radius: 50%; background: rgba(11,13,18,.85); border: 1px solid rgba(201,166,107,.55); }
+
+/* ==================== Kampfreihen & Kampf ohne Seiten-Scrollen ==================== */
+html:has(body.is-combat), body.is-combat { height: 100%; overflow: hidden; }
+body.is-combat .page { min-height: 0; height: 100vh; height: 100dvh; }
+body.is-combat .shell.sc-combat { height: 100vh; height: 100dvh; min-height: 0; overflow: hidden; }
+body.is-combat .shell.sc-combat > .wrap { height: 100%; min-height: 0; padding: clamp(5px, .9vh, 12px) clamp(6px, 1vw, 16px); }
+body.is-combat .combat { height: 100%; min-height: 0; align-items: stretch; grid-template-rows: minmax(0, 1fr); --fw: clamp(40px, 7.2vh, 118px); --fh: calc(var(--fw) * 1.43); }
+body.is-combat .cb-main { height: 100%; min-height: 0; gap: clamp(2px, .4vh, 6px); }
+body.is-combat .cb-main > :not(.bf) { flex: 0 0 auto; }
+body.is-combat .bf { flex: 1 1 0; min-height: 0 !important; padding: clamp(12px, 1.6vh, 20px); display: flex; flex-direction: column; }
+body.is-combat .bf-in { flex: 1 1 0; min-height: 0; gap: 2px; padding-left: clamp(32px, 3.4vw, 58px); }
+body.is-combat .bf-row { flex: 1 1 0; min-height: 0; gap: clamp(6px, .8vw, 12px); }
+body.is-combat .bf-row .piles { gap: clamp(12px, 1.8vh, 22px); padding: 4px 6px 12px 2px; justify-content: center; }
+body.is-combat .bf-row .pile { width: clamp(30px, 4.2vh, 72px); height: calc(clamp(30px, 4.2vh, 72px) * 1.42); }
+
+body.is-combat .bf .field {
+  display: flex !important; flex-direction: column; flex-wrap: nowrap !important;
+  align-items: stretch; justify-content: center; gap: 3px;
+  min-height: 0 !important; min-width: 0; padding: 0 !important;
+}
+.rowzone {
+  position: relative; flex: 1 1 0; min-height: 0;
+  display: grid; grid-template-columns: var(--zl, clamp(92px, 8.5vw, 150px)) minmax(0, 1fr);
+  align-items: stretch; border-radius: 3px;
+}
+.rowzone.front {
+  background: linear-gradient(90deg, rgba(142, 75, 42, .25), rgba(142, 75, 42, .08) 45%, rgba(142, 75, 42, .16));
+  border: 1px solid rgba(205, 139, 87, .48);
+}
+.rowzone.back {
+  background: linear-gradient(90deg, rgba(54, 88, 126, .30), rgba(54, 88, 126, .10) 45%, rgba(54, 88, 126, .18));
+  border: 1px dashed rgba(127, 164, 199, .55);
+}
+.rowzone > .zone-label {
+  align-self: stretch; display: flex; flex-direction: column; justify-content: center; align-items: flex-start;
+  gap: 3px; padding: 2px clamp(5px, .7vw, 12px); background: transparent; border: 0;
+  border-right: 1px solid rgba(220, 205, 175, .18); color: #e8d8bc; line-height: 1.15;
+  font-size: clamp(8px, .7vw, 12px); letter-spacing: .09em;
+}
+.rowzone.front > .zone-label b { color: #efc49a; }
+.rowzone.back > .zone-label b { color: #bcd5ec; }
+.zone-label b { font-weight: 600; }
+.zone-label span { font-family: "EB Garamond", Georgia, serif; text-transform: none; letter-spacing: 0; font-size: clamp(9px, .7vw, 12px); color: #c8bfb0; }
+.field.drop-ready .rowzone { background-color: rgba(217,178,106,.12); }
+.zone-cards {
+  min-width: 0; min-height: 0; display: flex; flex-wrap: nowrap;
+  justify-content: center; align-items: center; gap: clamp(4px, 1vw, 20px); padding: 1px 4px;
+}
+.zone-cards.aligned {
+  display: grid;
+  grid-template-columns: repeat(var(--cols), var(--slot, var(--fw)));
+  grid-template-rows: minmax(0, 1fr);
+  justify-content: center; align-items: center;
+  gap: clamp(4px, 1vw, 20px);
+}
+.zone-cards.aligned > .unit-stack { justify-self: center; grid-row: 1; margin-right: 0 !important; width: var(--fw); }
+.zone-cards.aligned .field-empty { grid-column: 1 / -1; grid-row: 1; }
+body.is-combat .bf .field .zone-cards .card.sm {
+  --w: var(--fw); --hh: calc(var(--fw) * 1.43);
+  width: var(--fw); height: calc(var(--fw) * 1.43); flex: 0 0 auto;
+}
+body.is-combat .bf .unit-stack { flex: 0 0 auto; }
+body.is-combat .bf .unit-stack.has-eq { margin-top: clamp(5px, 1vh, 15px); margin-right: clamp(8px, 1.3vw, 26px); }
+body.is-combat .bf .eq-under { transform: translate(calc(5px + var(--ei, 0) * 7px), calc(-7px - var(--ei, 0) * 5px)) rotate(calc(2.5deg + var(--ei, 0) * 2.5deg)); }
+body.is-combat .bf .unit-stack:hover .eq-under,
+body.is-combat .bf .unit-stack.fanned .eq-under { transform: translate(calc(30px + var(--ei, 0) * 20px), calc(-10px - var(--ei, 0) * 5px)) rotate(calc(5deg + var(--ei, 0) * 3.5deg)); }
+body.is-combat .bf .field .card .tagline {
+  bottom: 1px; top: auto; left: 2px; right: 2px; z-index: 7; font-size: clamp(7px, .55vw, 9px);
+  line-height: 1.2; background: rgba(10,12,16,.86); overflow: hidden; text-overflow: ellipsis;
+}
+body.is-combat .bf .field-empty { font-size: clamp(9px, 1.1vh, 12px); }
+
+body.is-combat .bf .eqrack {
+  flex: 0 0 auto; display: flex; flex-wrap: nowrap; justify-content: flex-start; align-items: center;
+  gap: 8px; margin: 0; padding: 1px 6px; min-width: 0;
+  background: linear-gradient(90deg, rgba(16,18,24,.72), rgba(16,18,24,.15));
+  border: 0; border-top: 1px solid rgba(201,166,107,.25);
+}
+body.is-combat .bf .eqrack.e { border-top: 0; border-bottom: 1px solid rgba(201,166,107,.25); }
+body.is-combat .bf .eqrack .card.free-eq {
+  --w: calc(var(--fw) * .78); --hh: calc(var(--fw) * .78 * 1.43);
+  width: var(--w); height: var(--hh); flex: 0 1 auto; cursor: pointer;
+}
+body.is-combat .bf .eqrack .card.free-eq .banner span { font-size: clamp(6.5px, .55vw, 9px); }
+body.is-combat .bf .eqrack .card.free-eq .kwline { font-size: clamp(6px, .5vw, 9px); }
+.bf .eqrack .card.free-eq.sel { outline: 2px solid #f0cf88; outline-offset: 1px; }
+
+body.is-combat .hud { padding: 2px 7px !important; min-height: 0; line-height: 1.1; gap: 6px; }
+body.is-combat .hud > img { width: clamp(26px, 3.6vh, 42px); height: clamp(26px, 3.8vh, 46px); }
+body.is-combat .hud .res-row { gap: 2px 10px !important; }
+body.is-combat .ehand { min-height: 0; padding: 0 6px; }
+body.is-combat .ehand-card { width: clamp(20px, 2.8vh, 44px); height: calc(clamp(20px, 2.8vh, 44px) * 1.4); margin-left: -8px; }
+body.is-combat .intent, body.is-combat .extrawin-bar { min-height: 0; padding: 2px 8px; font-size: clamp(10px, 1.2vh, 13px); line-height: 1.25; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin: 0; }
+body.is-combat .locline { font-size: clamp(9px, 1.1vh, 13px); line-height: 1.2; flex: 0 0 auto; }
+body.is-combat .mid { flex: 0 0 auto; min-height: 0; margin: 0; }
+body.is-combat .mid .prompt-banner { flex-wrap: nowrap; padding: 2px 8px; font-size: clamp(10px, 1.15vh, 13px); line-height: 1.2; gap: 6px; overflow: hidden; white-space: nowrap; }
+body.is-combat .mid .prompt-banner > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+body.is-combat .mid .prompt-banner .btn { padding: 1px 8px; font-size: 10px; }
+
+body.is-combat .hand { flex-wrap: nowrap; min-height: 0; padding: clamp(4px, .6vh, 8px) 6px 3px; gap: 6px; align-content: center; align-items: center; overflow: visible; }
+body.is-combat .hand .card.sm { --w: clamp(40px, 8.2vh, 124px); --hh: calc(var(--w) * 1.43); width: var(--w); height: var(--hh); flex: 0 1 auto; min-width: 0; }
+body.is-combat .cb-acts { margin: 0; min-height: clamp(25px, 3.5vh, 38px); gap: 6px; flex-wrap: nowrap; align-items: center; }
+body.is-combat .cb-acts .btn { padding: clamp(3px, .6vh, 8px) clamp(7px, 1vw, 16px); font-size: clamp(9px, 1.1vh, 12px); line-height: 1.2; white-space: nowrap; }
+
+body.is-combat .cb-side { position: relative; top: auto; height: 100%; min-height: 0; min-width: 0; gap: 6px; }
+body.is-combat .cb-side .pv { flex: 0 1 auto; min-height: 0 !important; align-items: flex-start; }
+body.is-combat .cb-side .pv .card.lg { --w: 100%; width: 100%; max-width: 100%; min-height: 0; height: auto; padding-bottom: 26px; }
+body.is-combat .cb-side .pv .card.lg .art { height: clamp(70px, 18vh, 240px); flex-basis: clamp(70px, 18vh, 240px); }
+body.is-combat .cb-side .pv .card.lg .txt { min-height: 0; font-size: clamp(11px, 1.35vh, 15px); line-height: 1.25; padding: 4px 7px; margin-top: 3px; }
+body.is-combat .cb-side .standbox { flex: 0 0 auto; padding: 5px 8px; font-size: 12px; }
+body.is-combat .cb-side .logbox { margin: 0; flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; overflow: hidden; }
+body.is-combat .cb-side .logbox .log { flex: 1 1 0; min-height: 0; max-height: none; overflow-y: auto; }
+body.is-combat .rail { height: 100vh; height: 100dvh; }
+
+@media (max-height: 800px) and (min-width: 901px) {
+  body.is-combat .rail-in { gap: 4px; padding: 5px 3px; }
+  body.is-combat .rail-btn { height: 29px; }
+  body.is-combat .rail-nav { gap: 1px; }
+  body.is-combat .rail-mark { display: none; }
+  body.is-combat .cb-side .pv .card.lg .flav { display: none; }
+  body.is-combat .cb-side .pv .card.lg .banner { height: 22px; margin-top: -10px; }
+  body.is-combat .cb-side .pv .card.lg .banner span { font-size: 11px; }
+  body.is-combat .cb-side .pv .card.lg .typ { margin-top: 2px; }
+  body.is-combat .locmed { width: 38px; height: 38px; left: 8px; }
+}
+
+@media (max-width: 900px) {
+  body.is-combat .shell.sc-combat { grid-template-columns: minmax(0, 1fr); }
+  body.is-combat .shell.sc-combat > .wrap { padding: 5px 5px 5px; }
+  body.is-combat .combat { grid-template-columns: minmax(0, 1fr) !important; grid-template-rows: minmax(0, 1fr) 66px; gap: 4px; }
+  body.is-combat .cb-main { display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-rows: none; grid-auto-rows: auto; gap: 2px; align-content: stretch; }
+  /* Feste Anordnung: Gegnerhand und Absicht teilen sich oben eine Zeile */
+  body.is-combat .cb-main > * { grid-column: 1 / -1; }
+  body.is-combat .cb-main > .ehand { grid-column: 1; order: 0; }
+  body.is-combat .cb-main > .intent { grid-column: 2; align-self: center; }
+
+  body.is-combat .hud { grid-template-columns: 27px 100px minmax(0, 1fr) auto !important; padding: 2px 5px !important; gap: 5px; }
+  body.is-combat .hud > img { grid-row: 1 / span 2; width: 27px; height: 30px; }
+  body.is-combat .hud .hud-id { grid-column: 2 / 4; grid-row: 1; display: flex; gap: 6px; align-items: baseline; overflow: hidden; white-space: nowrap; font-size: 11px; }
+  body.is-combat .hud .hud-bars { display: contents; }
+  body.is-combat .hud .hpbar { grid-column: 4; grid-row: 1; width: 92px; align-self: center; }
+  body.is-combat .hud .res-row { grid-column: 2 / -1; grid-row: 2; flex-wrap: nowrap !important; font-size: 10px; gap: 6px !important; overflow: hidden; }
+  body.is-combat .hud .res { font-size: 10px; }
+  body.is-combat .hud .hud-cnt { display: none; }
+  body.is-combat .ehand { padding: 0 3px; gap: 4px; padding-left: 43px; }
+  body.is-combat .ehand-n { display: none; }
+  body.is-combat .ehand-card { width: 22px; height: 31px; }
+  body.is-combat .ehand-card:not(:first-child) { margin-left: -9px; }
+  body.is-combat .intent { font-size: 10px; padding: 2px 5px; }
+
+  body.is-combat .bf { padding: 9px 7px !important; }
+  body.is-combat .bf-in { padding-left: 0 !important; }
+  body.is-combat .bf-row { gap: 5px; padding-left: 0 !important; }
+  body.is-combat .locline { display: none; }
+  body.is-combat .locmed { left: 1px; top: 50%; width: 27px; height: 27px; }
+  body.is-combat .locpanel { left: 32px; z-index: 50; }
+  body.is-combat .rowzone { grid-template-columns: 54px minmax(0, 1fr); }
+  body.is-combat .rowzone > .zone-label { padding: 1px 3px; font-size: 7.5px; letter-spacing: 0; gap: 1px; overflow-wrap: anywhere; }
+  body.is-combat .zone-label span { display: none; }
+  body.is-combat .zone-cards { gap: 3px; padding: 1px 2px; }
+  body.is-combat .bf .unit-stack.has-eq { margin-top: 5px; margin-right: 7px; }
+  body.is-combat .bf-row .piles { gap: 12px; padding: 2px 4px 10px 0; }
+  body.is-combat .bf-row .pile { width: 31px; height: 44px; }
+  body.is-combat .pile .pile-l { font-size: 7px; letter-spacing: 0; bottom: -10px; }
+  body.is-combat .pile .pile-n { min-width: 15px; height: 15px; line-height: 13px; font-size: 8px; right: -4px; top: -4px; padding: 0 2px; }
+  body.is-combat .bf .eqrack { padding: 1px 3px; gap: 5px; }
+  body.is-combat .hand { padding: 3px 3px 2px; gap: 3px; }
+  body.is-combat .hand .card.sm { --w: clamp(40px, 5.8vh, 76px); }
+  body.is-combat .cb-acts { justify-content: flex-end; min-height: 28px; gap: 3px; }
+  body.is-combat .cb-acts .btn { padding: 4px 6px; font-size: 9px; letter-spacing: .02em; white-space: normal; }
+  body.is-combat .cb-side { order: 0; display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 4px; }
+  body.is-combat .cb-side .standbox { display: none; }
+  body.is-combat .cb-side .pv { display: block !important; height: 100%; min-height: 0 !important; }
+  body.is-combat .cb-side .pv .card.lg { display: block; width: 100%; height: 100%; min-height: 0; padding: 0 0 0 48px; overflow: visible; }
+  body.is-combat .cb-side .pv .card.lg .art { position: absolute; left: 4px; top: 4px; right: auto; width: 40px; height: calc(100% - 8px); margin: 0; }
+  body.is-combat .cb-side .pv .card.lg .banner { margin: 3px 3px 0 0; height: auto; justify-content: flex-start; }
+  body.is-combat .cb-side .pv .card.lg .banner span { font-size: 9px; }
+  body.is-combat .cb-side .pv .card.lg .typ,
+  body.is-combat .cb-side .pv .card.lg .flav,
+  body.is-combat .cb-side .pv .card.lg .pl,
+  body.is-combat .cb-side .pv .card.lg .cost,
+  body.is-combat .cb-side .pv .card.lg .ornw,
+  body.is-combat .cb-side .pv .card.lg .eqlist { display: none; }
+  body.is-combat .cb-side .pv .card.lg .txt { margin: 1px 4px 0 0; padding: 0; border: 0; font-size: 10px; line-height: 1.1; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  body.is-combat .cb-side .pv .card.lg .kwrow { margin: 1px 2px 0 0; gap: 2px; }
+  body.is-combat .cb-side .pv .kwpill { font-size: 8px; padding: 0 4px; }
+  body.is-combat .cb-side .logbox summary { padding: 2px 5px; font-size: 9px; }
+  body.is-combat .cb-side .logbox .log { font-size: 9px; line-height: 1.15; padding: 2px 5px; }
+}
+
+body.is-combat .cb-side .pv { flex: 0 0 auto; }
+body.is-combat .cb-side .pv .card.lg { flex: 0 0 auto; }
+
+@media (max-width: 900px) {
+  body.is-combat .hud.e { padding-left: 43px !important; }
+  body.is-combat .ehand { padding-left: 3px; }
+  body.is-combat .rowzone { grid-template-columns: 65px minmax(0, 1fr); }
+  body.is-combat .rowzone > .zone-label { padding: 1px 2px; font-size: 7px; letter-spacing: -.02em; overflow-wrap: normal; white-space: nowrap; }
+
+  body.is-combat .hud { grid-template-columns: 27px minmax(0, 1fr) 92px !important; }
+  body.is-combat .hud .hud-id { grid-column: 2; grid-row: 1; }
+  body.is-combat .hud .hpbar { grid-column: 3; grid-row: 1; }
+  body.is-combat .hud .res-row { grid-column: 2 / -1; }
+  body.is-combat .hud .hn { overflow: hidden; text-overflow: ellipsis; }
+  body.is-combat .hud .hs { display: none; }
+}
+
+/* Niedrige Desktopfenster: Nebenzeilen zusammenlegen, damit das Schlachtfeld größer bleibt */
+@media (min-width: 901px) {
+  body.is-combat .cb-main { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 6px; }
+  body.is-combat .cb-main > * { grid-column: 1 / -1; }
+  body.is-combat .cb-main > .ehand { grid-column: 1; }
+  body.is-combat .cb-main > .intent { grid-column: 2; max-width: 55vw; align-self: center; }
+  body.is-combat .cb-main > .hand { grid-column: 1; }
+  body.is-combat .cb-main > .cb-acts { grid-column: 2; max-width: clamp(210px, 25vw, 440px); flex-direction: row; flex-wrap: wrap; align-items: center; justify-content: flex-end; align-content: center; }
+}
+
+/* Mehr vertikaler Platz durch kompakte Statuszeilen */
+@media (min-width: 901px) {
+  body.is-combat .hud {
+    grid-template-columns: clamp(26px, 3.6vh, 42px) clamp(115px, 12vw, 190px) minmax(120px, 1fr) auto auto !important;
+    gap: clamp(5px, .7vw, 12px); align-items: center;
+  }
+  body.is-combat .hud.e { grid-template-columns: clamp(26px, 3.6vh, 42px) clamp(115px, 12vw, 190px) minmax(120px, 1fr) auto !important; }
+  body.is-combat .hud > img { grid-column: 1; grid-row: 1; width: clamp(24px, 3.2vh, 42px); height: clamp(24px, 3.2vh, 42px); }
+  body.is-combat .hud .hud-id { grid-column: 2; grid-row: 1; min-width: 0; }
+  body.is-combat .hud .hud-bars { display: contents !important; }
+  body.is-combat .hud .hpbar { grid-column: 3; grid-row: 1; margin: 0; height: clamp(17px, 2vh, 23px); }
+  body.is-combat .hud .res-row { grid-column: 4; grid-row: 1; flex-wrap: nowrap !important; font-size: clamp(10px, 1.1vh, 13px); }
+  body.is-combat .hud .hud-cnt { grid-column: 5; grid-row: 1; line-height: 1.15; font-size: 10px; }
+
+  body.is-combat .cb-side .pv { flex: 0 0 auto; }
+  body.is-combat .cb-side .pv .card.lg {
+    display: block; width: 100%; max-width: min(100%, clamp(220px, 34vh, 340px));
+    height: auto; min-height: 0; padding: 0; flex: 0 0 auto;
+  }
+  body.is-combat .cb-side .pv .card.lg .cf {
+    position: relative; inset: auto; display: block; width: 100%; height: auto;
+    padding-bottom: 40px; pointer-events: auto;
+  }
+  body.is-combat .cb-side .pv .card.lg .banner { height: auto; min-height: 26px; }
+  body.is-combat .cb-side .pv .card.lg .txt { display: flex; }
+}
+
+/* Freie Ausrüstung am äußeren Rand, neben den Wesen der Hinterreihe */
+body.is-combat .bf .field.eq-inline > .eqrack {
+  position: absolute; z-index: 5; width: auto; padding: 1px 4px;
+  background: linear-gradient(90deg, rgba(16,18,24,.88), rgba(16,18,24,.65));
+  border: 0; border-radius: 3px;
+}
+body.is-combat .bf .field.eq-inline.p > .eqrack { bottom: 1px; top: auto; }
+body.is-combat .bf .field.eq-inline.e > .eqrack { top: 1px; bottom: auto; }
+body.is-combat .bf .eqrack .card.free-eq { flex: 0 0 auto; }
+
+/* Kartendetails proportional zur tatsächlichen Kartengröße */
+body.is-combat .combat .card.sm:not(.pile-top) .art { left: 6%; right: 6%; top: 6%; height: 51%; }
+body.is-combat .combat .card.sm:not(.pile-top) .banner {
+  left: 3%; right: 3%; top: 53%; height: auto; min-height: 0;
+  padding: 1px 2px;
+}
+body.is-combat .combat .card.sm:not(.pile-top) .kwline {
+  position: absolute; left: 3%; right: 3%; top: calc(54% + 1.9em);
+  padding: 0; line-height: 1.15; font-size: clamp(7px, calc(var(--w) * .085), 12px);
+}
+body.is-combat .combat .card.sm:not(.pile-top) .banner span,
+body.is-combat .combat .card.sm:not(.pile-top) .banner.long span {
+  font-size: clamp(7px, calc(var(--w) * .1), 13px); max-width: 100%;
+  overflow-wrap: anywhere; letter-spacing: 0; line-height: 1.05;
+}
+body.is-combat .combat .card.sm:not(.pile-top) .cost {
+  top: 2px; left: 2px;
+  width: clamp(13px, calc(var(--w) * .22), 28px); height: clamp(13px, calc(var(--w) * .22), 28px);
+  font-size: clamp(8px, calc(var(--w) * .12), 14px); border-width: 1px;
+}
+body.is-combat .combat .card.sm:not(.pile-top) .pl {
+  width: clamp(14px, calc(var(--w) * .25), 30px); height: clamp(14px, calc(var(--w) * .25), 30px);
+  font-size: clamp(8px, calc(var(--w) * .14), 15px); bottom: 1px;
+}
+body.is-combat .combat .card.sm:not(.pile-top) .ornw { width: 15%; height: auto; }
+body.is-combat .combat .card.sm:not(.pile-top) .ornw svg { width: 100%; display: block; }
+body.is-combat .combat .card.sm.fresh::after { font-size: clamp(6px, calc(var(--w) * .075), 9px); padding: 0 2px; letter-spacing: .02em; bottom: 25%; }
+body.is-combat .bf .field .card .tagline { top: 74%; bottom: auto; }
+
+@media (max-width: 900px) {
+  body.is-combat .rail { height: auto; }
+  body.is-combat .rail-toggle { width: 34px; height: 34px; }
+
+  body.is-combat .hud {
+    grid-template-columns: 27px minmax(0, 1fr) 92px !important;
+    grid-template-rows: auto auto; gap: 2px 5px;
+  }
+  body.is-combat .hud > img { grid-column: 1; grid-row: 1 / span 2; height: 32px; }
+  body.is-combat .hud .hud-id { grid-column: 2; grid-row: 1; min-width: 0; }
+  body.is-combat .hud .hpbar { grid-column: 3; grid-row: 1; width: 92px; height: 16px; margin: 0; }
+  body.is-combat .hud .hpbar span { font-size: 9px; letter-spacing: 0; }
+  body.is-combat .hud .res-row { grid-column: 2 / -1; grid-row: 2; justify-content: space-between; gap: 4px !important; overflow: visible; }
+  body.is-combat .hud .res .pip { display: none !important; }
+  body.is-combat .hud .res { font-size: 10px; gap: 3px !important; }
+  body.is-combat .hud .res b { font-size: 8px; letter-spacing: 0; }
+
+  body.is-combat .rowzone { grid-template-columns: 21px minmax(0, 1fr); }
+  body.is-combat .rowzone > .zone-label {
+    justify-content: center; align-items: center; padding: 2px 0;
+    font: 600 8px Cinzel, Georgia, serif; letter-spacing: .02em;
+  }
+  body.is-combat .rowzone > .zone-label b { writing-mode: vertical-rl; transform: rotate(180deg); white-space: nowrap; }
+
+  body.is-combat .cb-side .pv { position: relative; padding: 0; overflow: hidden; }
+  body.is-combat .cb-side .pv .card.lg { position: relative; width: 100%; max-width: none; height: 100%; padding: 0; overflow: hidden; }
+  body.is-combat .cb-side .pv .card.lg .cf { position: absolute; inset: 0; padding: 0; }
+  body.is-combat .cb-side .pv .card.lg .art { position: absolute; left: 4px; top: 4px; right: auto; width: 38px; height: calc(100% - 8px); margin: 0; }
+  body.is-combat .cb-side .pv .card.lg .banner {
+    position: absolute; left: 46px; right: 3px; top: 3px; margin: 0;
+    height: 15px; min-height: 0; justify-content: flex-start; clip-path: none;
+  }
+  body.is-combat .cb-side .pv .card.lg .banner span { font-size: 9px; }
+  body.is-combat .cb-side .pv .card.lg .txt {
+    position: absolute; left: 47px; right: 3px; top: 21px; bottom: auto;
+    margin: 0; padding: 0; border: 0; font-size: 10px; line-height: 1.15;
+    text-align: left; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden;
+  }
+  body.is-combat .cb-side .pv .card.lg .kwrow {
+    position: absolute; left: 46px; right: 3px; bottom: 2px; margin: 0;
+    flex-wrap: nowrap; justify-content: flex-start; overflow: hidden;
+  }
+  body.is-combat .cb-side .pv .card.lg:has(.kwrow) .txt { -webkit-line-clamp: 2; }
+  body.is-combat .cb-side .logbox { min-width: 0; overflow: hidden; }
+  body.is-combat .cb-side .logbox .log { max-height: 44px; }
+}
+
+@media (max-width: 900px) and (max-height: 700px), (max-width: 900px) and (orientation: landscape) {
+  html:has(body.is-combat), body.is-combat { height: auto; overflow: auto; }
+  body.is-combat .shell.sc-combat { height: auto; min-height: 100dvh; overflow: visible; }
+  body.is-combat .shell.sc-combat > .wrap { height: max(100dvh, 700px); }
+}
+
+@media (max-width: 900px) {
+  body.is-combat .hud .hud-bars { display: contents !important; }
+  body.is-combat .hud > img { grid-row: 1 / span 2; }
+  body.is-combat .bf-in { padding-top: 0 !important; }
+  body.is-combat .bf-row .piles { gap: 16px; padding-right: 5px; padding-bottom: 13px; }
+  body.is-combat .pile .pile-l { font-size: 7px; bottom: -12px; }
+}
+@media (min-width: 901px) {
+  body.is-combat .cb-side .pv .card.lg .cf { padding-top: 0; }
+  body.is-combat .cb-side .pv .card.lg .art { margin-top: 10px; }
+  body.is-combat .cb-side .pv .card.lg .cf { display: flow-root; }
+}

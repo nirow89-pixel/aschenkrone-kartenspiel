@@ -605,7 +605,78 @@
     return { ok: true, cost: cost, need: (b.tgt && tgts.length) ? b.tgt : null };
   };
 
-  E.playCard = function (st, k, uid, tgtUid) {
+  /* ---------- Vorderreihe & Hinterreihe ---------- */
+  E.rowOf = function (i) { return i && i.row === 'back' ? 'back' : 'front'; };
+  E.isRanged = function (st, k, i) {
+    var kw = E.kwsOf(i, st[k], st);
+    return kw.indexOf('fernsicht') >= 0 || kw.indexOf('fernkampf') >= 0 || kw.indexOf('schuetze') >= 0;
+  };
+  E.rowAllowsAttack = function (st, k, i) {
+    return !i.moved && (E.rowOf(i) === 'front' || E.isRanged(st, k, i));
+  };
+  E.canCombatTarget = function (st, defKey, target) {
+    if (!target || st[defKey].board.indexOf(target) < 0) return false;
+    if (E.rowOf(target) === 'front') return true;
+    return !st[defKey].board.some(function (u) { return E.rowOf(u) === 'front'; });
+  };
+  E.combatTargets = function (st, defKey) {
+    return st[defKey].board.filter(function (u) { return E.canCombatTarget(st, defKey, u); });
+  };
+  E.canMoveRow = function (st, k, uid) {
+    var s = st[k], i = s.board.filter(function (u) { return u.uid === uid; })[0];
+    if (st.over) return { ok: false, why: 'Kampf beendet.' };
+    if (!i) return { ok: false, why: 'Wesen nicht auf dem Feld.' };
+    if (st.active !== k || (st.phase !== 'main' && st.phase !== 'main2')) return { ok: false, why: 'Reihenwechsel nur in der eigenen Hauptphase.' };
+    if (i.moved) return { ok: false, why: 'Dieses Wesen hat in diesem Zug bereits die Reihe gewechselt.' };
+    return { ok: true };
+  };
+  E.moveRow = function (st, k, uid, row) {
+    var chk = E.canMoveRow(st, k, uid);
+    if (!chk.ok) return chk;
+    var i = st[k].board.filter(function (u) { return u.uid === uid; })[0];
+    var to = row || (E.rowOf(i) === 'front' ? 'back' : 'front');
+    if (to !== 'front' && to !== 'back') return { ok: false, why: 'Ungültige Reihe.' };
+    if (to === E.rowOf(i)) return { ok: false, why: 'Das Wesen steht bereits in dieser Reihe.' };
+    i.row = to; i.moved = true;
+    log(st, C[i.id].name + ' wechselt in die ' + (to === 'back' ? 'Hinterreihe' : 'Vorderreihe') + ' und kann in diesem Zug nicht mehr angreifen.');
+    return { ok: true };
+  };
+  E.aiRowFor = function (st, k, i) {
+    if (E.isRanged(st, k, i)) return 'back';
+    var b = C[i.id], s = E.stat(i, st[k], st);
+    var onPlay = b.onPlay || [];
+    var support = onPlay.some(function (f) {
+      return ['heal','draw','will','buffAll','tempBuffAll','attach','tempBuff','grant','grantAll','cleanse','reinigung','spawn','silence'].indexOf(f[0]) >= 0;
+    }) || (b.kw || []).some(function (w) { return ['wort','rueckhalt','stille','geleit'].indexOf(w) >= 0; });
+    if (s.def <= 2 && (support || s.atk <= 1)) {
+      // Mindestens ein frontales Wesen bleibt als Schutz; Unterstützer ohne Mitstreiter warten hinten,
+      // wenn sie ohnehin wenig angreifen.
+      var hasFront = st[k].board.some(function (u) { return u.uid !== i.uid && E.rowOf(u) === 'front'; });
+      if (hasFront || s.atk <= 1) return 'back';
+    }
+    return 'front';
+  };
+  E.aiArrangeRows = function (st, k) {
+    var s = st[k];
+    if (st.over || st.active !== k || (st.phase !== 'main' && st.phase !== 'main2')) return;
+    s.board.forEach(function (u) {
+      if (!E.canMoveRow(st, k, u.uid).ok) return;
+      if (E.rowOf(u) === 'front' && E.aiRowFor(st, k, u) === 'back') {
+        var otherFront = s.board.some(function (o) { return o !== u && E.rowOf(o) === 'front'; });
+        if (otherFront && (u.fresh || !E.canAttack(st, k, u))) E.moveRow(st, k, u.uid, 'back');
+      }
+    });
+    if (!s.board.some(function (u) { return E.rowOf(u) === 'front'; })) {
+      var melee = s.board.filter(function (u) { return E.rowOf(u) === 'back' && !E.isRanged(st, k, u) && E.canMoveRow(st, k, u.uid).ok; });
+      melee.sort(function (a, b) {
+        var sa = E.stat(a, s, st), sb = E.stat(b, s, st);
+        return (sb.atk + sb.def) - (sa.atk + sa.def);
+      });
+      if (melee.length) E.moveRow(st, k, melee[0].uid, 'front');
+    }
+  };
+
+  E.playCard = function (st, k, uid, tgtUid, row) {
     var s = st[k], o = st[opp(k)], ix = s.hand.findIndex(function (i) { return i.uid === uid; });
     if (ix < 0) return { ok: false, why: 'Karte nicht auf der Hand.' };
     var inst = s.hand[ix], b = C[inst.id], chk = E.canPlay(st, k, inst);
@@ -638,7 +709,8 @@
         uid: inst.uid, id: inst.id, lvl: inst.lvl || 0, dmg: 0,
         fresh: !hasAufbruch, exhausted: false, ba: 0, bd: 0, ta: 0, td: 0,
         kx: [], tmpKw: [], verfall: 0, vTurn: 0, origOwner: k,
-        grabsold: !!(s.necroDeck && b.sub === 'mensch')
+        grabsold: !!(s.necroDeck && b.sub === 'mensch'),
+        row: row === 'back' ? 'back' : 'front'
       };
       s.board.push(obj);
       if (obj.grabsold) log(st, b.name + ' trägt Grabsold (automatischer Verfall).');
@@ -786,7 +858,7 @@
     if (st.over) return;
     // Board auffrischen & Wort auslösen
     s.board.forEach(function (i) {
-      i.dmg = 0; i.fresh = false; i.ta = 0; i.td = 0; i.tmpKw = []; i.soldUsed = false; i.vTurn = 0; i.holdDecay = false;
+      i.moved = false; i.dmg = 0; i.fresh = false; i.ta = 0; i.td = 0; i.tmpKw = []; i.soldUsed = false; i.vTurn = 0; i.holdDecay = false;
       if (i.sbImmune) i.sbImmune = 0;
       if (i.frozen) { i.frozen = 0; i.exhausted = true; } else { i.exhausted = false; }
       if (i.charmed) i.charmed = 0;
@@ -842,11 +914,11 @@
   /* ---------- Kampf (Angriff & Block) ---------- */
   E.canAttack = function (st, k, i) {
     var s = st[k];
-    return !i.fresh && !i.exhausted && !i.charmed && E.stat(i, s, st).atk > 0;
+    return !i.fresh && !i.exhausted && !i.charmed && E.rowAllowsAttack(st, k, i) && E.stat(i, s, st).atk > 0;
   };
   E.canBlock = function (st, defKey, blocker, attacker) {
     var dSide = st[defKey], aSide = st[opp(defKey)];
-    if (blocker.exhausted) return false;
+    if (blocker.exhausted || E.rowOf(blocker) === 'back') return false;
     if (E.hasKw(attacker, 'schleier', aSide, st)) return false;
     if (E.hasKw(attacker, 'schweben', aSide, st)) {
       if (!E.hasKw(blocker, 'schweben', dSide, st) && !E.hasKw(blocker, 'fernsicht', dSide, st)) return false;
@@ -854,9 +926,9 @@
     return true;
   };
 
-  E.resolveAttack = function (st, atkKey, atkUids, blockMap) {
+  E.resolveAttack = function (st, atkKey, atkUids, blockMap, combatTargets) {
     var aSide = st[atkKey], dKey = opp(atkKey), dSide = st[dKey];
-    var attackers = atkUids.map(function (u) { return aSide.board.filter(function (i) { return i.uid === u; })[0]; }).filter(Boolean);
+    var attackers = atkUids.map(function (u) { return aSide.board.filter(function (i) { return i.uid === u; })[0]; }).filter(function (i) { return i && E.rowAllowsAttack(st, atkKey, i); });
     if (!attackers.length) return;
     st.phase = 'combat';
     // Geleit auslösen
@@ -917,7 +989,15 @@
           if (aDurch && aPower > bRem) { var ov3 = aPower - bRem; dSide.hp -= ov3; log(st, 'Durchbruch: ' + dSide.name + ' −' + ov3 + ' Leben.'); }
         }
       } else {
-        unblockedDmg += aStat.atk; unblockedCount++;
+        var combatUid = combatTargets && combatTargets[A.uid];
+        var combatUnit = combatUid ? dSide.board.filter(function (x) { return x.uid === combatUid; })[0] : null;
+        if (combatUnit && E.canCombatTarget(st, dKey, combatUnit)) {
+          combatUnit.dmg = (combatUnit.dmg || 0) + aStat.atk;
+          if (E.hasKw(A, 'siechtum', aSide, st) && aStat.atk > 0) combatUnit._lethal = true;
+          log(st, C[A.id].name + ' fügt ' + C[combatUnit.id].name + ' ' + aStat.atk + ' Kampfschaden zu.');
+        } else {
+          unblockedDmg += aStat.atk; unblockedCount++;
+        }
         if (E.hasKw(A, 'zehrung', aSide, st) && aStat.atk > 0) healSide(st, atkKey, aStat.atk);
       }
       A._attacking = false;
@@ -949,6 +1029,7 @@
 
   E.aiPlayAll = function (st, k) {
     var s = st[k], guard = 0;
+    E.aiArrangeRows(st, k);
     while (guard++ < 12 && !st.over) {
       // Erst freie Ausrüstung anlegen wenn starker Träger da ist
       var freeEq = s.equips.filter(function (eq) { return !eq.bearer && s.ash >= E.stat(eq).eqCost; })[0];
@@ -970,7 +1051,7 @@
       });
       if (!best) break;
       var tgt = C[best.id].tgt ? E.aiPickTarget(st, k, best) : null;
-      var res = E.playCard(st, k, best.uid, tgt);
+      var res = E.playCard(st, k, best.uid, tgt, C[best.id].type === 'person' ? E.aiRowFor(st, k, best) : null);
       if (!res.ok) break;
     }
     // Sold nutzen wenn Asche übrig
@@ -990,7 +1071,7 @@
     var aSide = st[k], dSide = st[opp(k)];
     var ready = aSide.board.filter(function (i) { return E.canAttack(st, k, i); });
     if (!ready.length) return [];
-    var dBlockers = dSide.board.filter(function (i) { return !i.exhausted; });
+    var dBlockers = dSide.board.filter(function (i) { return !i.exhausted && E.rowOf(i) === 'front'; });
     var maxBlkAtk = dBlockers.reduce(function (m, b) { return Math.max(m, E.stat(b, dSide, st).atk); }, 0);
     var totalReady = ready.reduce(function (sum, a) { return sum + E.stat(a, aSide, st).atk; }, 0);
     if (totalReady >= dSide.hp) return ready.map(function (i) { return i.uid; });
@@ -1009,7 +1090,7 @@
     var dSide = st[defKey], aSide = st[opp(defKey)];
     var atks = atkUids.map(function (u) { return aSide.board.filter(function (i) { return i.uid === u; })[0]; }).filter(Boolean);
     atks.sort(function (a, b) { return E.stat(b, aSide, st).atk - E.stat(a, aSide, st).atk; });
-    var avail = dSide.board.filter(function (i) { return !i.exhausted; });
+    var avail = dSide.board.filter(function (i) { return !i.exhausted && E.rowOf(i) === 'front'; });
     var map = {}, used = {};
     var incDmg = atks.reduce(function (s, a) { return s + E.stat(a, aSide, st).atk; }, 0);
     var lethal = incDmg >= dSide.hp;
@@ -1039,7 +1120,7 @@
       var c = E.stat(i).cost;
       if (c <= rem && plays.length < 2) { plays.push(C[i.id].short + ' (' + c + ')'); rem -= c; }
     });
-    var ready = e.board.filter(function (i) { return !i.frozen && !i.charmed && E.stat(i, e, st).atk > 0; });
+    var ready = e.board.filter(function (i) { return !i.frozen && !i.charmed && (E.rowOf(i) === 'front' || E.isRanged(st, 'e', i)) && E.stat(i, e, st).atk > 0; });
     var power = ready.reduce(function (s, i) { return s + E.stat(i, e, st).atk; }, 0);
     var schleier = ready.filter(function (i) { return E.hasKw(i, 'schleier', e, st); }).length;
     return { plays: plays, attackers: ready.length, power: power, schleier: schleier };

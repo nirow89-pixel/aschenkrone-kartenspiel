@@ -30,8 +30,8 @@ Stand: 1. Januar 2027 (umgesetzt in der spielbaren Vollversion).
 ## 3. Neutrale Mechaniken (für alle nutzbar)
 
 - **8 Basis-Schlüsselwörter:** `Vorgriff` (Erstschlag), `Schweben` (nur von Schweben/Fernsicht blockbar), `Wacht` (beim Angreifen nicht erschöpft), `Durchbruch` (Überschussschaden auf Leben), `Zehrung` (Lebensraub), `Aufbruch` (sofort angreifen), `Wiederkehr` (kehrt 1× erschöpft mit 1 Stand zurück), `Rudel` (+1/+0 je anderem Rudel-Tier).
-- **Schutz & Kampfzusätze:** `Fernsicht` (blockt Schweben), `Bannfest` (nicht anzuzielen), `Unantastbar` (fällt nicht durch Schaden), `Letztes Wort` (Tod-Auslöser).
-- **Ausrüstung (`ausruestung`):** Wird auf die eigene Ausrüstungsleiste gespielt und gegen `Ausrüsten X` an ein eigenes Wesen angelegt oder für dieselben Kosten umgerüstet (`Umrüsten`). Fällt der Träger, fällt die Ausrüstung ab und bleibt frei liegen.
+- **Schutz & Kampfzusätze:** `Fernsicht` (blockt aus der Vorderreihe Schweben; erlaubt Angriffe aus der Hinterreihe), `Fernkampf` (erlaubt Angriffe aus der Hinterreihe), `Bannfest` (nicht anzuzielen), `Unantastbar` (fällt nicht durch Schaden), `Letztes Wort` (Tod-Auslöser).
+- **Ausrüstung (`ausruestung`):** Wird als freie Karte am unteren Rand des eigenen Felds ausgelegt (beim Gegner am oberen Rand; Klick öffnet die Großansicht) und gegen `Ausrüsten X` an ein eigenes Wesen angelegt oder für dieselben Kosten umgerüstet (`Umrüsten`). Fällt der Träger, fällt die Ausrüstung ab und bleibt frei liegen.
 - **Ortswirkungen:** Es gibt keine Ortskarten mehr. Jeder Kampfplatz hat 2–4 Varianten, die immer für beide Seiten gelten — darunter bezahlte, einmal pro Zug auslösbare Ortswirkungen im Kampf-HUD.
 
 ## 3a. Kartentypen & Zeitregeln (MTG-artig)
@@ -43,6 +43,17 @@ Stand: 1. Januar 2027 (umgesetzt in der spielbaren Vollversion).
 - **Reaktionsfenster im Gegnerzug:** Nach jeder vom Gegner gespielten Karte, nach der Angreifer-Erklärung und nach dem Blocken vor dem Kampfschaden hält das Spiel mit „Reagieren? / Weiter“ an — aber nur, wenn ihr einen spielbaren schnellen Zauber auf der Hand habt; sonst läuft es ohne Pause weiter.
 - Die Gegner-KI folgt denselben Zeitregeln.
 - Jede Zauberkarte ist als **Schnell** oder **Groß** markiert; Überfahren/Antippen zeigt die Erklärung.
+
+## 3b. Vorderreihe & Hinterreihe
+
+- Beide Seiten haben eine **Vorderreihe** (zur Mitte) und eine **Hinterreihe**. Zusammen gelten weiterhin höchstens 6 Wesen pro Seite.
+- Beim Ausspielen eines Wesens wird die gewünschte Reihe gewählt, indem die Karte auf diese Reihe gezogen oder nach dem Auswählen auf die Reihe geklickt wird. Doppelklick, **Ausspielen** und das Ablegen auf der Mitte setzen das Wesen standardmäßig in die **Vorderreihe**.
+- **Vorderreihe:** Wesen können angreifen und blocken.
+- **Hinterreihe:** Wesen können nicht blocken. Angreifen können sie von dort nur mit **Fernsicht**, **Fernkampf** oder einem Schützenmerkmal. Der Skelett-Bogenschütze besitzt Fernkampf.
+- **Schutz:** Solange eine Seite mindestens ein Wesen in ihrer Vorderreihe hat, können ihre Wesen in der Hinterreihe nicht als Kampfziel gewählt werden und erhalten keinen Kampfschaden durch ungeblockte Angriffe. Ist die Vorderreihe leer, kann auch die Hinterreihe im Kampf getroffen werden. Normale ungeblockte Angriffe treffen weiterhin das Leben des Gegners.
+- **Zauber & Unterstützung:** Direkt zielende Zauber treffen auch die Hinterreihe, außer bei **Bannfest**. Unterstützungseffekte wirken in beiden Reihen und auch aus der Hinterreihe.
+- **Reihenwechsel:** Jedes Wesen kann einmal pro Zug in der eigenen Hauptphase kostenlos die Reihe wechseln (in die andere Reihe ziehen oder Wesen antippen und den Wechsel-Button nutzen). Nach dem Wechsel kann dieses Wesen in diesem Zug nicht mehr angreifen.
+- **Gegner-KI:** Stellt Fernkämpfer und schwache Unterstützer bevorzugt in die Hinterreihe und robuste Nahkämpfer nach vorn.
 
 ## 4. Verfall (Stufen 0–4) & Seelenbann
 

@@ -224,6 +224,100 @@ ok(bad === 0, '400 Zufallskämpfe ohne NaN/Timeout (bad=' + bad + ')');
   ok(E.speedLabel({ id: 'spiegeltrank' }) === 'Schneller Zauber' && E.speedLabel({ id: 'wein' }) === 'Großer Zauber', 'Tempo-Kennzeichnung groß/schnell');
 })();
 
+// Reihen: Vorderreihe, Hinterreihe, Wechsel, Ziele und KI
+(function () {
+  function unit(uid, id, row, side) {
+    return { uid: uid, id: id, row: row, lvl: 0, dmg: 0, fresh: false, exhausted: false, verfall: 0, origOwner: side || 'p' };
+  }
+  function setup() {
+    var st = mkCombat(['reisender', 'reisender', 'reisender'], ['reisender', 'reisender', 'reisender']);
+    E.startTurn(st, 'p');
+    st.p.ash = 10; st.e.hp = 20; st.p.hp = 20;
+    return st;
+  }
+  var st = setup();
+  st.p.hand = [{ uid: 'd', id: 'reisender', lvl: 0 }, { uid: 'b', id: 'reisender', lvl: 0 }];
+  ok(E.playCard(st, 'p', 'd').ok && E.rowOf(st.p.board[0]) === 'front', 'Wesen kommt standardmäßig in die Vorderreihe');
+  ok(E.playCard(st, 'p', 'b', null, 'back').ok && E.rowOf(st.p.board[1]) === 'back', 'Wesen kann direkt in die Hinterreihe gespielt werden');
+  ok(E.rowOf({ id: 'reisender' }) === 'front', 'Wesen aus altem Spielstand ohne Reihe stehen vorn');
+
+  st = setup();
+  var f = unit('f', 'schildwache', 'front'), m = unit('m', 'schildwache', 'back');
+  var r = unit('r', 'skelett_bogen', 'back'), k = unit('k', 'reisender', 'back');
+  k.tmpKw = ['fernkampf'];
+  st.p.board = [f, m, r, k];
+  var enemy = unit('enemy', 'reisender', 'front', 'e');
+  ok(E.canAttack(st, 'p', f) && E.canBlock(st, 'p', f, enemy), 'Vorderreihe kann angreifen und blocken');
+  ok(!E.canAttack(st, 'p', m), 'Nahkämpfer in Hinterreihe kann nicht angreifen');
+  ok(E.canAttack(st, 'p', r) && E.canAttack(st, 'p', k), 'Fernsicht und Fernkampf erlauben Angriff aus Hinterreihe');
+  ok(!E.canBlock(st, 'p', m, enemy) && !E.canBlock(st, 'p', r, enemy), 'Hinterreihe kann nie blocken');
+  st.e.board = [enemy];
+  var aiMap = E.aiChooseBlocks(st, 'p', ['enemy']);
+  ok(Object.keys(aiMap).every(function (x) { return aiMap[x] === 'f'; }), 'KI weist nur Wesen der Vorderreihe als Blocker zu');
+  st.e.board = [];
+  st = setup();
+  f = unit('f', 'schildwache', 'front'); m = unit('m', 'schildwache', 'back');
+  st.p.board = [f, m];
+  var ash = st.p.ash;
+  ok(E.moveRow(st, 'p', 'f', 'back').ok && f.row === 'back' && st.p.ash === ash, 'Reihenwechsel ist kostenlos');
+  ok(!E.canAttack(st, 'p', f), 'Nach Reihenwechsel kein Angriff mehr');
+  ok(!E.moveRow(st, 'p', 'f', 'front').ok && f.row === 'back', 'Nur ein Reihenwechsel pro Wesen und Zug');
+  st.phase = 'combat';
+  ok(!E.moveRow(st, 'p', 'm', 'front').ok, 'Kein Reihenwechsel in der Kampfphase');
+  st.phase = 'main2';
+  ok(E.moveRow(st, 'p', 'm', 'front').ok, 'Reihenwechsel in zweiter Hauptphase erlaubt');
+  ok(!E.canAttack(st, 'p', m), 'Nach Wechsel nach vorn kein Angriff');
+  E.startTurn(st, 'e');
+  ok(!E.moveRow(st, 'p', 'f', 'front').ok, 'Kein Reihenwechsel im gegnerischen Zug');
+  E.startTurn(st, 'p');
+  ok(E.canAttack(st, 'p', m) && E.moveRow(st, 'p', 'f', 'front').ok, 'Im nächsten eigenen Zug wieder Angriff und Reihenwechsel möglich');
+
+  st = setup();
+  f = unit('f', 'reisender', 'front'); var back = unit('back', 'schildwache', 'front', 'e');
+  var protectedUnit = unit('protected', 'waldhueter', 'back', 'e');
+  var banned = unit('banned', 'harn', 'back', 'e');
+  st.p.board = [f]; st.e.board = [back, protectedUnit, banned];
+  ok(!E.canCombatTarget(st, 'e', protectedUnit) && E.combatTargets(st, 'e').map(function (u) { return u.uid; }).join() === 'back', 'Vorderreihe schützt Hinterreihe vor Kampfzielen');
+  E.resolveAttack(st, 'p', ['f'], {}, { f: 'protected' });
+  ok(protectedUnit.dmg === 0 && st.e.hp === 19, 'Ungeblockter Angriff schädigt geschützte Hinterreihe nicht');
+
+  st.phase = 'main'; st.p.ash = 10;
+  st.p.hand = [{ uid: 'spell', id: 'glutphiole', lvl: 0 }, { uid: 'spell2', id: 'glutphiole', lvl: 0 }];
+  var targets = E.validTargets(st, 'p', st.p.hand[0]).map(function (u) { return u.uid; });
+  ok(targets.indexOf('protected') >= 0 && targets.indexOf('banned') < 0, 'Direkter Zauber kann Hinterreihe anzielen, aber nicht Bannfest');
+  ok(E.playCard(st, 'p', 'spell', 'protected').ok && protectedUnit.dmg === 2, 'Direkter Zauber schädigt geschützte Hinterreihe');
+
+  st.e.board = [protectedUnit];
+  f.exhausted = false;
+  ok(E.canCombatTarget(st, 'e', protectedUnit), 'Ohne Vorderreihe ist Hinterreihe ein Kampfziel');
+  E.resolveAttack(st, 'p', ['f'], {}, { f: 'protected' });
+  ok(st.e.board.length === 0, 'Kampfschaden erreicht ungeschützte Hinterreihe');
+
+  st = setup();
+  f = unit('f', 'reisender', 'front'); m = unit('m', 'schildwache', 'back');
+  st.p.board = [m]; st.e.board = [f]; f.origOwner = 'e';
+  E.resolveAttack(st, 'e', ['f'], { f: 'm' });
+  ok(st.p.hp === 19 && m.dmg === 0, 'Ungültiger Block aus der Hinterreihe verhindert keinen Schaden');
+
+  st = setup();
+  var w1 = unit('w1', 'junger_russwolf', 'front'), w2 = unit('w2', 'russwolf', 'back');
+  st.p.board = [w1, w2];
+  ok(E.stat(w1, st.p, st).atk === 2 && E.stat(w2, st.p, st).atk === 3, 'Unterstützung wirkt zwischen beiden Reihen');
+  st.p.hand = [{ uid: 'support', id: 'nebeltrank', lvl: 0 }, { uid: 'h', id: 'harn', lvl: 0 }];
+  ok(E.playCard(st, 'p', 'support', 'w2').ok && E.hasKw(w2, 'schleier', st.p, st), 'Unterstützender Zauber wirkt auf Hinterreihe');
+
+  st = setup();
+  st.e.board = [unit('ef', 'knochenwaechter', 'front', 'e')];
+  ok(E.aiRowFor(st, 'e', { id: 'skelett_bogen' }) === 'back', 'KI stellt Fernkämpfer nach hinten');
+  ok(E.aiRowFor(st, 'e', { id: 'junger_russwolf' }) === 'back', 'KI stellt schwache Unterstützer nach hinten');
+  ok(E.aiRowFor(st, 'e', { id: 'knochenwaechter' }) === 'front', 'KI stellt robuste Nahkämpfer nach vorn');
+  E.startTurn(st, 'e'); st.e.ash = 10;
+  st.e.hand = [{ uid: 'aib', id: 'skelett_bogen', lvl: 0 }];
+  E.aiPlayAll(st, 'e');
+  var archer = st.e.board.filter(function (u) { return u.id === 'skelett_bogen'; })[0];
+  ok(archer && archer.row === 'back', 'KI spielt Bogenschützen in die Hinterreihe');
+})();
+
 console.log('Regeltests:', pass, 'OK,', fail, 'FAIL');
 if (fail > 0) process.exit(1);
 console.log('ALLE REGELTESTS OK');

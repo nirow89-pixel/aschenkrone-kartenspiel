@@ -735,16 +735,17 @@
   function equipRackHtml(c, k) {
     var s = c.state[k];
     if (!s.equips || !s.equips.length) return '';
-    // Nur freie (nicht angelegte) Ausrüstung in der Leiste zeigen; angelegte liegt unter ihren Trägern
     var freeEqs = s.equips.filter(function (eq) { return !eq.bearer; });
     if (!freeEqs.length) return '';
-    var h = '<div class="eqrack"><span class="eqrlbl">Freie Ausrüstung:</span>';
+    var h = '<div class="eqrack ' + k + '" aria-label="Freie Ausrüstung">';
     freeEqs.forEach(function (eq) {
-      var b = C[eq.id], es = E.stat(eq);
+      var b = C[eq.id];
       var sel = k === 'p' && c.eqSel === eq.uid;
       var dragAttr = (k === 'p' && c.phase === 'p' && !c.busy) ? ' draggable="true" data-drag="equip"' : '';
-      h += '<button class="eqchip' + (sel ? ' on' : '') + ' free" ' + (k === 'p' ? 'data-act="seleq" ' : '') + 'data-uid="' + eq.uid + '" data-pv="' + eq.uid + '"' + dragAttr + ' title="' + esc(b.name + ' — ' + E.text(eq)) + '">';
-      h += '<img src="' + img(b.art) + '" alt=""><span><b>' + esc(b.short) + '</b> <i>Ausr. ' + es.eqCost + ' · +' + es.eqAtk + '/+' + es.eqDef + '</i></span></button>';
+      h += card(eq, {
+        size: 'sm', cls: 'free-eq' + (sel ? ' sel' : ''),
+        attrs: 'role="button" tabindex="0" data-act="freeeq" data-side="' + k + '" data-uid="' + eq.uid + '" data-pv="' + eq.uid + '"' + dragAttr + ' title="' + esc(b.name + ' — Klick für Großansicht' + (k === 'p' ? ', auf ein eigenes Wesen ziehen zum Anlegen' : '')) + '"'
+      });
     });
     return h + '</div>';
   }
@@ -803,52 +804,106 @@
     return '';
   }
 
-  function fieldHtml(c, k) {
-    var st = c.state, s = st[k];
-    var list = orderedBoard(c, k);
-    var dropReady = (k === 'p' && canPlayNow(c) && c.sel && !c.tgtNeed) ? ' drop-ready' : '';
-    var h = '<div class="field ' + k + dropReady + '" data-field="' + k + '">';
-    if (!list.length) {
-      h += '<span class="field-empty">' + (k === 'p' && c.sel && !c.tgtNeed ? 'Hier klicken oder Karte ablegen zum Ausspielen' : 'Keine Wesen auf dem Feld') + '</span>';
-    }
-    list.forEach(function (i) {
-      var cls = '', tag = '';
-      if (i.fresh) { cls += ' fresh'; }
-      if (i.exhausted) cls += ' exh';
-      if (i.frozen) tag = 'Frost';
-      if (i.charmed) tag = 'Betört';
-      if (k === 'p' && c.press[i.uid]) { cls += ' atk-sel'; tag = 'greift an'; }
-      if (k === 'p' && c.blkSel === i.uid) { cls += ' blk-sel'; tag = 'Blocker'; }
-      if (k === 'e' && (c.phase === 'block' || c.phase === 'e') && c.incoming && c.incoming.indexOf(i.uid) >= 0) { cls += ' inc'; tag = 'greift an'; }
-      if (k === 'e' && c.blocks && c.blocks[i.uid]) {
-        var bl = st.p.board.filter(function (x) { return x.uid === c.blocks[i.uid]; })[0];
-        tag = 'geblockt: ' + (bl ? C[bl.id].short : '?');
+  // Gemeinsame Spalten für Blockpaare, auch über Vorder- und Hinterreihe hinweg
+  function blockLayout(c) {
+    if (c.phase !== 'block' || !c.incoming || !c.incoming.length) return null;
+    var st = c.state, slots = {}, next = 0;
+    var exists = function (k, uid) { return st[k].board.some(function (u) { return u.uid === uid; }); };
+    c.incoming.forEach(function (a) {
+      var b = c.blocks && c.blocks[a];
+      if (b && exists('e', a) && exists('p', b)) {
+        slots['e:' + a] = next; slots['p:' + b] = next; next++;
       }
-      if ((c.tgtNeed === 'own' && k === 'p') || (c.eqSel && k === 'p')) cls += ' tgt';
-      if (c.tgtNeed === 'enemy' && k === 'e' && !E.hasKw(i, 'bannfest', s, st)) cls += ' tgt';
-      var pCol = pairColorFor(c, k, i.uid);
-      if (pCol) cls += ' paired';
-
-      var eqs = E.equipsOn(s, i.uid);
-      var dragAttr = '';
-      if (k === 'p' && !c.busy) {
-        if (c.phase === 'p' && E.canAttack(st, 'p', i)) dragAttr = ' draggable="true" data-drag="atk"';
-        else if (c.phase === 'block' && !i.exhausted) dragAttr = ' draggable="true" data-drag="blk"';
-      }
-      var styleAttr = pCol ? ' style="--pair-col:' + pCol + '"' : '';
-      var fanCls = (c.fanUid === i.uid) ? ' fanned' : '';
-      h += '<div class="unit-stack' + (eqs.length ? ' has-eq' : '') + fanCls + '"' + styleAttr + '>';
-      h += underEquipsHtml(c, k, i, eqs);
-      h += card(i, {
-        size: 'sm', side: s, st: st, cls: cls, tag: tag, hideEqBadge: eqs.length > 0,
-        attrs: 'data-act="unit" data-side="' + k + '" data-uid="' + i.uid + '" data-pv="' + i.uid + '"' + dragAttr + styleAttr
-      });
-      h += '</div>';
     });
-    h += '</div>';
-    return '<div class="bf-row ' + k + '">' + pilesHtml(c, k) + h + '</div>' + equipRackHtml(c, k);
+    ['e','p'].forEach(function (k) {
+      ['front','back'].forEach(function (r) {
+        var units = st[k].board.filter(function (u) { return E.rowOf(u) === r; });
+        if (k === 'e') {
+          units = units.slice().sort(function (x, y) {
+            return (c.incoming.indexOf(y.uid) >= 0 ? 1 : 0) - (c.incoming.indexOf(x.uid) >= 0 ? 1 : 0);
+          });
+        }
+        var used = {};
+        units.forEach(function (u) { if (slots[k + ':' + u.uid] != null) used[slots[k + ':' + u.uid]] = true; });
+        units.forEach(function (u) {
+          if (slots[k + ':' + u.uid] != null) return;
+          var n = next;
+          while (used[n]) n++;
+          if (n >= 6) {
+            n = 0;
+            while (used[n]) n++;
+          }
+          slots[k + ':' + u.uid] = n; used[n] = true;
+        });
+      });
+    });
+    var count = 1;
+    Object.keys(slots).forEach(function (u) { count = Math.max(count, slots[u] + 1); });
+    return { slots: slots, count: count };
   }
 
+  function fieldHtml(c, k) {
+    var st = c.state, s = st[k];
+    var board = orderedBoard(c, k);
+    var layout = blockLayout(c);
+    var dropReady = (k === 'p' && canPlayNow(c) && c.sel && !c.tgtNeed) ? ' drop-ready' : '';
+    var h = '<div class="field ' + k + dropReady + '" data-field="' + k + '">';
+    if (k === 'e') h += equipRackHtml(c, k);
+    var rows = k === 'e' ? ['back','front'] : ['front','back'];
+    rows.forEach(function (row) {
+      var list = board.filter(function (i) { return E.rowOf(i) === row; });
+      var key = row === 'front' ? 'vorderreihe' : 'hinterreihe';
+      var info = D.KEYWORDS[key];
+      h += '<div class="rowzone ' + row + '" data-row="' + row + '" data-side="' + k + '">';
+      h += '<div class="zone-label kwpill" data-kw="' + key + '" data-tip="' + esc(info.desc) + '"><b>' + info.name + '</b><span>' + (row === 'front' ? 'Angriff & Block' : 'Schutz & Fernkampf') + '</span></div>';
+      h += '<div class="zone-cards' + (layout ? ' aligned' : '') + '"' + (layout ? ' style="--cols:' + layout.count + '"' : '') + '>';
+      if (!list.length) {
+        var empty = '';
+        if (k === 'p' && c.sel && !c.tgtNeed) empty = 'Hier klicken oder Karte ablegen zum Ausspielen';
+        else if (!board.length && row === 'front') empty = 'Keine Wesen auf dem Feld';
+        h += '<span class="field-empty">' + empty + '</span>';
+      }
+      list.forEach(function (i) {
+        var cls = '', tag = '';
+        if (i.fresh) { cls += ' fresh'; }
+        if (i.exhausted) cls += ' exh';
+        if (i.frozen) tag = 'Frost';
+        if (i.charmed) tag = 'Betört';
+        if (k === 'p' && c.press[i.uid]) { cls += ' atk-sel'; tag = 'greift an'; }
+        if (k === 'p' && c.blkSel === i.uid) { cls += ' blk-sel'; tag = 'Blocker'; }
+        if (k === 'e' && (c.phase === 'block' || c.phase === 'e') && c.incoming && c.incoming.indexOf(i.uid) >= 0) { cls += ' inc'; tag = 'greift an'; }
+        if (k === 'e' && c.blocks && c.blocks[i.uid]) {
+          var bl = st.p.board.filter(function (x) { return x.uid === c.blocks[i.uid]; })[0];
+          tag = 'geblockt: ' + (bl ? C[bl.id].short : '?');
+        }
+        if ((c.tgtNeed === 'own' && k === 'p') || (c.eqSel && k === 'p')) cls += ' tgt';
+        if (c.tgtNeed === 'enemy' && k === 'e' && !E.hasKw(i, 'bannfest', s, st)) cls += ' tgt';
+        var pCol = pairColorFor(c, k, i.uid);
+        if (pCol) cls += ' paired';
+
+        var eqs = E.equipsOn(s, i.uid);
+        var dragAttr = '';
+        if (k === 'p' && !c.busy) {
+          if (c.phase === 'p' && (E.canAttack(st, 'p', i) || E.canMoveRow(st, k, i.uid).ok)) dragAttr = ' draggable="true" data-drag="atk"';
+          else if (c.phase === 'block' && !i.exhausted && E.rowOf(i) === 'front') dragAttr = ' draggable="true" data-drag="blk"';
+        }
+        var styleAttr = pCol ? ' style="--pair-col:' + pCol + '"' : '';
+        var stackStyle = layout ? ' style="grid-column:' + (layout.slots[k + ':' + i.uid] + 1) + ';' + (pCol ? '--pair-col:' + pCol + ';' : '') + '"' : styleAttr;
+        var fanCls = (c.fanUid === i.uid) ? ' fanned' : '';
+        h += '<div class="unit-stack' + (eqs.length ? ' has-eq' : '') + fanCls + '"' + stackStyle + '>';
+        h += underEquipsHtml(c, k, i, eqs);
+        h += card(i, {
+          size: 'sm', side: s, st: st, cls: cls, tag: tag, hideEqBadge: eqs.length > 0,
+          attrs: 'data-act="unit" data-side="' + k + '" data-uid="' + i.uid + '" data-pv="' + i.uid + '"' + dragAttr + styleAttr
+        });
+        h += '</div>';
+      });
+      h += '</div></div>';
+    });
+    if (k === 'p') h += equipRackHtml(c, k);
+    h += '</div>';
+    return '<div class="bf-row ' + k + '">' + pilesHtml(c, k) + h + '</div>';
+  }
   function findCardByUid(st, uid) {
     var lists = [st.p.hand, st.p.board, st.p.equips, st.e.board, st.e.equips];
     for (var x = 0; x < lists.length; x++) {
@@ -962,6 +1017,10 @@
       }
       // Sonderaktionen für ausgewählte eigene Einheit
       var selU = st.p.board.filter(function (u) { return u.uid === c.pvUid; })[0];
+      if (selU && !c.sel && (st.phase === 'main' || st.phase === 'main2') && c.step !== 'atk') {
+        var canMove = E.canMoveRow(st, 'p', selU.uid);
+        h += '<button class="btn" data-act="moverow" data-uid="' + selU.uid + '" title="' + esc(canMove.ok ? 'Kostenlos, einmal pro Zug. Danach kann dieses Wesen in diesem Zug nicht mehr angreifen.' : canMove.why) + '"' + (canMove.ok ? '' : ' disabled') + '>' + esc(C[selU.id].short) + ' → ' + (E.rowOf(selU) === 'back' ? 'Vorderreihe' : 'Hinterreihe') + '</button>';
+      }
       if (selU && E.hasKw(selU, 'sold', st.p, st) && !selU.soldUsed && st.p.ash >= 1) {
         h += '<button class="btn" data-act="sold" data-uid="' + selU.uid + '">Sold (+2/+0 · 1 Asche)</button>';
       }
@@ -1014,6 +1073,8 @@
         inner += '<h3>Leben, Wille & Korruption</h3><p><b>Leben:</b> Wer das Leben des Gegners auf 0 bringt, gewinnt. <b>Wille (0–5, Start 3):</b> Geistiger Widerstand gegen Verführung, Betörung, Wankelmut (Stärke 3) und Seelenbann (Stärke 4). Steigt zu Beginn eures Zuges um +1. <i>Preis</i> senkt euren Willen, kein Leben. <b>Korruption (0–6):</b> Ab 3 erhalten eure Wesen +1 extra Verfall; bei 6 verliert ihr zu Zugbeginn 2 Leben und sinkt auf 4.</p>';
         inner += '<h3>Asche & Stehende Fraktionen</h3><p>Asche steigt jede Runde um +1 bis 8. Eure zwei häufigsten Fraktionen im Stapel stehen frei (Neutral zählt nicht); Karten einer dritten Fraktion kosten +1 Asche.</p>';
         inner += '<h3>Ausrüstung</h3><p>Ausrüstung wird zuerst ausgelegt und dann gegen ihre <i>Ausrüsten</i>-Kosten an ein eigenes Wesen angelegt (oder für dieselben Kosten umgerüstet). Fällt der Träger, fällt die Ausrüstung ab und bleibt frei liegen.</p>';
+        inner += '<p>Freie Ausrüstung liegt als eigene Karte am unteren Rand eures Feldes (beim Gegner am oberen Rand). Ein Klick darauf öffnet die Großansicht.</p>';
+        inner += '<h3>Vorderreihe & Hinterreihe</h3><p>Beide Seiten haben eine <b>Vorderreihe</b> (zur Mitte) und eine <b>Hinterreihe</b>. Zieht ein Wesen auf die gewünschte Reihe oder tippt erst die Karte und dann die Reihe an. Doppelklick und „Ausspielen“ setzen es standardmäßig in die Vorderreihe. <b>Vorderreihe:</b> Wesen können angreifen und blocken. <b>Hinterreihe:</b> Wesen können nicht blocken und nur mit <b>Fernsicht</b> oder <b>Fernkampf</b> angreifen. Solange eine eigene Vorderreihe besteht, sind Wesen hinten kein Kampfziel und nehmen keinen Schaden durch ungeblockte Angriffe. Direkte Zauber treffen sie weiterhin, außer bei <b>Bannfest</b>; Unterstützungseffekte wirken in beiden Reihen. <b>Reihenwechsel:</b> Einmal pro Zug und Wesen, kostenlos in der eigenen Hauptphase – Wesen in die andere Reihe ziehen oder antippen und den Wechsel-Button nutzen. Nach einem Wechsel kann dieses Wesen in diesem Zug nicht mehr angreifen.</p>';
         inner += '<h3>Kartentypen & Zeitregeln</h3><p><b>Wesen</b>, <b>große Zauber</b> (Zeichen, Banne, Ausrüstung samt Anlegen) sind nur im eigenen Zug in einer <b>Hauptphase</b> spielbar. <b>Schnelle Zauber</b> (Gerüchte) dürft ihr jederzeit spielen, auch im gegnerischen Zug. Phasen beendet ihr selbst mit <b>Phase beenden</b>: Hauptphase → Angriff → zweite Hauptphase → Zug beenden. Im Gegnerzug hält das Spiel nach gegnerischen Karten, nach der Angreifer-Erklärung und nach dem Blocken vor dem Kampfschaden mit <b>Reagieren? / Weiter</b> an, wenn ihr einen spielbaren schnellen Zauber habt.</p>';
       } else if (tab === 'facs') {
         inner += '<h3>Die 7 Hauptfraktionen & ihre Mechaniken</h3><div class="fac-list">';
@@ -1050,7 +1111,7 @@
       if (foundI) {
         inner += '<div class="inspect-wrap">' + card(foundI.inst, { size: 'lg', side: foundI.side, st: App.combat.state, taxed: E.taxed(foundI.inst.id, App.combat.state.p.standing) });
         if (C[foundI.inst.id].type === 'ausruestung' && foundI.side === App.combat.state.p && App.combat.phase === 'p' && !App.combat.busy) {
-          inner += '<div class="btn-row" style="justify-content:center;margin-top:10px"><button class="btn primary" data-act="reequip" data-uid="' + foundI.inst.uid + '">Umrüsten (Ausr. ' + E.stat(foundI.inst).eqCost + ')</button></div>';
+          inner += '<div class="btn-row" style="justify-content:center;margin-top:10px"><button class="btn primary" data-act="reequip" data-uid="' + foundI.inst.uid + '">' + (foundI.inst.bearer ? 'Umrüsten' : 'Anlegen') + ' (Ausr. ' + E.stat(foundI.inst).eqCost + ')</button></div>';
         }
         inner += '</div>';
       }
@@ -1084,6 +1145,188 @@
     return '<div class="modal" data-act="closeovl"><div class="box wide" data-stop="1">' + inner + '<div class="btn-row" style="justify-content:center;margin-top:14px"><button class="btn primary" data-act="closeovl">Schließen</button></div></div></div>';
   }
 
+  function fitPreview() {
+    var side = document.querySelector('.shell.sc-combat .cb-side');
+    if (!side) return;
+    var preview = side.querySelector('.pv .card.lg');
+    if (!preview) return;
+    preview.style.zoom = '';
+    if (window.innerWidth <= 900) return;
+    var stand = side.querySelector('.standbox');
+    var available = side.clientHeight - (stand ? stand.offsetHeight : 0) - 74;
+    var natural = preview.offsetHeight;
+    if (available > 0 && natural > available) {
+      preview.style.zoom = (available / natural).toFixed(3);
+    }
+  }
+
+  /* Karten an den tatsächlich freien Platz im Kampffenster anpassen */
+  function fitCombat() {
+    var combat = document.querySelector('.shell.sc-combat .combat');
+    if (!combat) return;
+    var main = combat.querySelector('.cb-main');
+    var zones = Array.prototype.slice.call(combat.querySelectorAll('.rowzone'));
+    if (!zones.length) return;
+    var mobile = window.innerWidth <= 900;
+
+    var rows = [], rowIndex = 0, combined = 0, handRow = 0;
+    Array.prototype.forEach.call(main.children, function (ch) {
+      if (ch.classList.contains('intent') && combined) {
+        ch.style.gridRow = String(combined);
+        return;
+      }
+      if (!mobile && ch.classList.contains('cb-acts') && handRow) {
+        ch.style.gridRow = String(handRow);
+        return;
+      }
+      rowIndex++;
+      if (ch.id === 'hand') handRow = rowIndex;
+      ch.style.gridRow = String(rowIndex);
+      rows.push(ch.classList.contains('bf') ? 'minmax(0, 1fr)' : 'auto');
+      if (ch.classList.contains('ehand')) combined = rowIndex;
+    });
+    main.style.gridTemplateRows = rows.join(' ');
+    fitPreview();
+
+    var fields = Array.prototype.slice.call(combat.querySelectorAll('.bf .field'));
+    zones.forEach(function (zone) { zone.querySelector('.zone-cards').style.paddingLeft = ''; });
+    fields.forEach(function (field) { field.classList.remove('eq-inline'); });
+
+    function extraOf(root) {
+      var extra = 0;
+      root.querySelectorAll('.unit-stack.has-eq .eq-under').forEach(function (eq) {
+        extra = Math.max(extra, 10 + (Number(eq.style.getPropertyValue('--ei')) || 0) * 5);
+      });
+      return extra;
+    }
+
+    var fd = fields.map(function (field) {
+      var rack = field.querySelector('.eqrack');
+      var label = field.querySelector('.zone-label');
+      var gaps = parseFloat(getComputedStyle(field).rowGap) || 0;
+      var base = field.clientHeight - gaps - 2 * (extraOf(field) + (mobile ? 5 : 10));
+      var m = rack ? rack.querySelectorAll('.card.free-eq').length : 0;
+      return {
+        field: field, rack: rack, m: m,
+        width: field.clientWidth - label.offsetWidth - 2,
+        label: label.offsetWidth,
+        full: base / 2 / 1.43,
+        separate: rack ? (base - gaps - 4) / (2.78 * 1.43) : base / 2 / 1.43
+      };
+    });
+    var zd = zones.map(function (zone) {
+      var area = zone.querySelector('.zone-cards');
+      var aligned = area.classList.contains('aligned');
+      var n = aligned ? Number(area.style.getPropertyValue('--cols')) || 1 : area.querySelectorAll('.unit-stack').length;
+      var gap = parseFloat(getComputedStyle(area).columnGap) || 0;
+      var eqCount = area.querySelectorAll('.unit-stack.has-eq').length;
+      var margin = mobile ? 7 : Math.min(26, Math.max(8, window.innerWidth * .013));
+      return {
+        zone: zone, area: area, n: n,
+        fixed: n ? 10 + gap * (n - 1) + (aligned ? n * 4 : eqCount * margin) : 0
+      };
+    });
+
+    var maxSize = Math.min(190, Math.max(130, window.innerHeight * .125));
+    var hasRack = fd.some(function (f) { return f.rack; });
+
+    function equipmentWidth(f, x) {
+      if (!f.rack) return 0;
+      var w = x * .78, gap = mobile ? 5 : 8;
+      var full = f.m * w + Math.max(0, f.m - 1) * gap;
+      var cap = Math.max(w, f.field.clientWidth * (mobile ? .30 : .28));
+      return Math.min(full, cap) + 16;
+    }
+    function reserveFor(x) {
+      return fd.reduce(function (r, f) { return Math.max(r, equipmentWidth(f, x)); }, 0);
+    }
+    function fits(mode, x) {
+      var reserve = mode === 'shift' ? reserveFor(x) : 0;
+      for (var i = 0; i < zd.length; i++) {
+        var z = zd[i], f = fd[fields.indexOf(z.zone.parentElement)];
+        if (!z.n) continue;
+        var used = z.n * x + z.fixed;
+        if (used > f.width - reserve) return false;
+        if (mode === 'center' && f.rack && z.zone.dataset.row === 'back') {
+          if ((f.width - used) / 2 < equipmentWidth(f, x)) return false;
+        }
+      }
+      return true;
+    }
+    function solve(mode) {
+      var hi = maxSize;
+      fd.forEach(function (f) { hi = Math.min(hi, mode === 'separate' ? f.separate : f.full); });
+      hi = Math.max(0, hi);
+      if (fits(mode, hi)) return hi;
+      var lo = 0;
+      for (var i = 0; i < 18; i++) {
+        var mid = (lo + hi) / 2;
+        if (fits(mode, mid)) lo = mid; else hi = mid;
+      }
+      return lo;
+    }
+
+    var mode = 'separate', limit = solve('separate');
+    if (hasRack) {
+      ['center', 'shift'].forEach(function (candidate) {
+        var size = solve(candidate);
+        if (size > limit + .5) { mode = candidate; limit = size; }
+      });
+    }
+    limit = Math.max(24, Math.floor(limit * 10) / 10);
+    combat.style.setProperty('--fw', limit + 'px');
+    combat.style.setProperty('--slot', Math.floor(limit + (mobile ? 1 : 4)) + 'px');
+
+    if (mode !== 'separate') {
+      fd.forEach(function (f) {
+        if (!f.rack) return;
+        f.field.classList.add('eq-inline');
+        f.rack.style.left = (f.label + 4) + 'px';
+      });
+      if (mode === 'shift') {
+        var reserve = Math.ceil(reserveFor(limit));
+        zd.forEach(function (z) { z.area.style.paddingLeft = reserve + 'px'; });
+      }
+    }
+
+    // Freie Ausrüstung: viele Karten leicht überlappen lassen statt die Karten zu verzerren
+    fd.forEach(function (f) {
+      if (!f.rack) return;
+      var rack = f.rack, items = rack.querySelectorAll('.card.free-eq'), n = items.length;
+      var gap = mobile ? 5 : 8;
+      Array.prototype.forEach.call(items, function (it) { it.style.marginLeft = ''; it.style.flexShrink = '0'; });
+      rack.style.width = '';
+      if (n < 2) return;
+      var w = limit * .78;
+      var avail = mode === 'separate' ? f.field.clientWidth - 12 : equipmentWidth(f, limit) - 16;
+      if (n * w + (n - 1) * gap > avail + .5) {
+        var overlap = (avail - n * w) / (n - 1);
+        Array.prototype.forEach.call(items, function (it, idx) {
+          if (idx) it.style.marginLeft = (overlap - gap) + 'px';
+        });
+      }
+    });
+
+    var hand = combat.querySelector('#hand');
+    if (hand) {
+      var cards = hand.querySelectorAll('.card.sm'), n = cards.length;
+      if (n) {
+        Array.prototype.forEach.call(cards, function (it) { it.style.flexShrink = '0'; it.style.marginLeft = ''; });
+        var hw = cards[0].getBoundingClientRect().width;
+        var hg = parseFloat(getComputedStyle(hand).columnGap) || 0;
+        var hcs = getComputedStyle(hand);
+        var ha = hand.clientWidth - (parseFloat(hcs.paddingLeft) || 0) - (parseFloat(hcs.paddingRight) || 0) - 2;
+        Array.prototype.forEach.call(cards, function (it, idx) {
+          it.style.flexShrink = '0';
+          it.style.marginLeft = '';
+          if (idx && n * hw + (n - 1) * hg > ha) {
+            it.style.marginLeft = ((ha - n * hw) / (n - 1) - hg) + 'px';
+          }
+        });
+      }
+    }
+  }
+
   function render() {
     if (App.combat && !App.combat.step) App.combat.step = 'main'; // ältere Spielstände
     var sc = screenOf(), html = '<div class="shell sc-' + sc + '">' + topbar(sc) + '<div class="wrap">';
@@ -1098,6 +1341,7 @@
     html += '</div></div>' + overlayHtml() + '<div class="kwtip" id="kwtip" hidden></div>';
     el('app').innerHTML = html;
     document.body.classList.toggle('is-combat', sc === 'combat');
+    if (sc === 'combat') fitCombat();
     if (sc === 'combat' && App.combat && FX()) {
       FX().drawArrows(App.combat, null);
     }
@@ -1121,7 +1365,7 @@
     render();
   }
 
-  function clearSel(c) { c.sel = null; c.eqSel = null; c.tgtNeed = null; }
+  function clearSel(c) { c.sel = null; c.eqSel = null; c.tgtNeed = null; c.playRow = null; }
 
   function cardRectInCombat(uid) {
     var root = document.querySelector('.combat');
@@ -1131,16 +1375,31 @@
     return { x: r.left - rr.left, y: r.top - rr.top, w: r.width, h: r.height, cx: r.left - rr.left + r.width / 2, cy: r.top - rr.top + r.height / 2 };
   }
 
-  function tryPlay(c, uid, tgtUid) {
+  function zoneRow(ev) {
+    var z = ev.target.closest && ev.target.closest('.field.p .rowzone');
+    return z ? z.dataset.row : null;
+  }
+  function doMoveRow(c, uid, row) {
+    if (c.phase !== 'p' || c.busy || c.react || c.step === 'atk') {
+      c.msg = 'Reihenwechsel nur in der eigenen Hauptphase.'; render(); return;
+    }
+    var r = E.moveRow(c.state, 'p', uid, row);
+    c.msg = r.ok ? '' : r.why;
+    if (r.ok) { delete c.press[uid]; c.pvUid = uid; }
+    render();
+  }
+
+  function tryPlay(c, uid, tgtUid, row) {
     var st = c.state;
     var inst = st.p.hand.filter(function (x) { return x.uid === uid; })[0];
     var fromRect = cardRectInCombat(uid);
     var snap = FX() ? FX().snapshot(st) : null;
-    var r = E.playCard(st, 'p', uid, tgtUid);
+    var playRow = row || ((c.sel === uid && c.playRow) ? c.playRow : 'front');
+    var r = E.playCard(st, 'p', uid, tgtUid, playRow);
     var hp = inst ? handPlayable(c, inst) : { ok: false, why: 'Karte nicht auf der Hand.' };
     if (!hp.ok && !(r.need && tgtUid)) { c.msg = hp.why; clearSel(c); render(); return; }
     if (r.need && !tgtUid) {
-      c.sel = uid; c.tgtNeed = r.need;
+      c.sel = uid; c.tgtNeed = r.need; c.playRow = playRow;
       c.msg = r.need === 'own' ? 'Eigenes Wesen als Ziel antippen.' : 'Gegnerisches Wesen als Ziel antippen.';
       render(); return;
     }
@@ -1174,7 +1433,7 @@
         var ow = s.board.slice().sort(function (a, d) { return E.stat(d, s, st).atk - E.stat(a, s, st).atk; });
         tgt = ow[0].uid;
       }
-      var res = E.playCard(st, k, pick.uid, tgt);
+      var res = E.playCard(st, k, pick.uid, tgt, b.type === 'person' ? E.aiRowFor(st, k, pick) : null);
       if (res.ok) return { played: true, card: pick, base: b, tgt: tgt };
     }
     // Falls freie Ausrüstung da ist, anlegen
@@ -1204,6 +1463,7 @@
 
     var step0 = FX() ? FX().snapshot(st) : null;
     E.startTurn(st, 'e');
+    if (!st.over) E.aiArrangeRows(st, 'e');
     c.msg = st.e.name + ' beginnt den Zug …';
     render();
     if (FX()) { FX().banner('Gegnerzug', st.e.name, 'enemy'); FX().diffAndPlay(step0, st); }
@@ -1307,7 +1567,7 @@
     if (!t) {
       // Klick auf eigenes Feld mit ausgewählter Handkarte -> direkt ausspielen!
       if (App.combat && canPlayNow(App.combat) && App.combat.sel && !App.combat.tgtNeed && ev.target.closest('.field.p')) {
-        tryPlay(App.combat, App.combat.sel, null);
+        tryPlay(App.combat, App.combat.sel, null, zoneRow(ev));
       }
       return;
     }
@@ -1404,7 +1664,7 @@
     }
     if (act === 'reequip') {
       App.ovl = null; c.eqSel = t.dataset.uid; c.sel = null; c.tgtNeed = null;
-      c.msg = 'Eigenes Wesen zum Umrüsten antippen.'; render(); return;
+      c.msg = 'Eigenes Wesen zum Anlegen/Umrüsten antippen.'; render(); return;
     }
 
     if (act === 'hand' && canPlayNow(c)) {
@@ -1424,6 +1684,18 @@
       render(); return;
     }
     if (act === 'playbtn' && canPlayNow(c) && c.sel) { tryPlay(c, c.sel, null); return; }
+
+    if (act === 'freeeq') {
+      var freeUid = t.dataset.uid;
+      c.pvUid = freeUid;
+      if (t.dataset.side === 'p' && c.phase === 'p') {
+        c.sel = null; c.tgtNeed = null;
+        c.eqSel = freeUid;
+        c.msg = 'Eigenes Wesen zum Ausrüsten/Umrüsten antippen.';
+      }
+      App.ui.inspectUid = freeUid; App.ovl = 'inspect'; render(); return;
+    }
+    if (act === 'moverow') { doMoveRow(c, t.dataset.uid, null); return; }
 
     if (act === 'seleq' && c.phase === 'p') {
       var eqUid = t.dataset.uid;
@@ -1458,7 +1730,7 @@
             render(); return;
           }
           if (!E.canAttack(st, 'p', u)) {
-            c.msg = u.fresh ? 'Frisch gespielt: kann erst nächste Runde angreifen (blocken schon).' : (u.exhausted ? 'Erschöpft.' : 'Kann nicht angreifen.');
+            c.msg = u.moved ? 'Reihe gewechselt: Dieses Wesen kann in diesem Zug nicht mehr angreifen.' : (E.rowOf(u) === 'back' && !E.isRanged(st, 'p', u)) ? 'Hinterreihe: Nur Wesen mit Fernsicht oder Fernkampf können von hier angreifen.' : u.fresh ? 'Frisch gespielt: kann erst nächste Runde angreifen (blocken schon).' : (u.exhausted ? 'Erschöpft.' : 'Kann nicht angreifen.');
           } else {
             if (c.press[uUid]) delete c.press[uUid]; else c.press[uUid] = true;
             c.msg = '';
@@ -1471,6 +1743,7 @@
           if (!bp) return;
           if (blockedBy(c, uUid)) { delete c.blocks[blockedBy(c, uUid)]; c.blkSel = null; c.msg = ''; }
           else if (bp.exhausted) c.msg = 'Erschöpft: kann nicht blocken.';
+          else if (E.rowOf(bp) === 'back') { c.blkSel = null; c.msg = 'Hinterreihe: Dieses Wesen kann nicht blocken.'; }
           else { c.blkSel = c.blkSel === uUid ? null : uUid; c.msg = c.blkSel ? 'Jetzt den Angreifer antippen.' : ''; }
           render(); return;
         } else if (side === 'e') {
@@ -1546,6 +1819,7 @@
         if (pvBox) {
           var found = findCardByUid(App.combat.state, pvEl.dataset.pv);
           if (found) pvBox.innerHTML = card(found.inst, { size: 'lg', side: found.side, st: App.combat.state, taxed: E.taxed(found.inst.id, App.combat.state.p.standing) });
+          if (found) fitPreview();
         }
       }
     }
@@ -1594,6 +1868,10 @@
     var ok = false;
     if (dragInfo.kind === 'hand' && canPlayNow(c) && (ev.target.closest('.field.p') || ev.target.closest('[data-act="unit"]') || ev.target.closest('.mid'))) ok = true;
     if (dragInfo.kind === 'atk' && c.phase === 'p' && (ev.target.closest('.mid') || ev.target.closest('.field.e'))) ok = true;
+    if (dragInfo.kind === 'atk' && c.phase === 'p' && zoneRow(ev) && E.canMoveRow(c.state, 'p', dragInfo.uid).ok) {
+      var dragged = c.state.p.board.filter(function (x) { return x.uid === dragInfo.uid; })[0];
+      if (dragged && E.rowOf(dragged) !== zoneRow(ev)) ok = true;
+    }
     if (dragInfo.kind === 'blk' && c.phase === 'block' && ev.target.closest('.field.e [data-act="unit"]')) ok = true;
     if (dragInfo.kind === 'equip' && c.phase === 'p' && ev.target.closest('.field.p [data-act="unit"]')) ok = true;
     if (ok) { ev.preventDefault(); ev.dataTransfer.dropEffect = 'move'; }
@@ -1606,7 +1884,15 @@
     if (d.kind === 'hand' && canPlayNow(c)) {
       ev.preventDefault();
       var tgtUnit = ev.target.closest('[data-act="unit"]');
-      tryPlay(c, d.uid, tgtUnit ? tgtUnit.dataset.uid : null);
+      var dropRow = zoneRow(ev);
+      // Ein Wesen ohne eigenes Angriffsziel: auf ein anderes Wesen abgelegt, gilt dessen Reihe.
+      tryPlay(c, d.uid, tgtUnit ? tgtUnit.dataset.uid : null, dropRow);
+      return;
+    }
+    if (d.kind === 'atk' && c.phase === 'p' && zoneRow(ev)) {
+      ev.preventDefault();
+      var moving = st.p.board.filter(function (x) { return x.uid === d.uid; })[0];
+      if (moving && E.rowOf(moving) !== zoneRow(ev)) doMoveRow(c, d.uid, zoneRow(ev));
       return;
     }
     if (d.kind === 'atk' && c.phase === 'p' && (ev.target.closest('.mid') || ev.target.closest('.field.e'))) {
@@ -1640,6 +1926,7 @@
     }
   });
   window.addEventListener('resize', function () {
+    fitCombat();
     if (App.combat && FX()) FX().drawArrows(App.combat, null);
   });
 
@@ -1687,6 +1974,12 @@
   });
   document.addEventListener('click', function (ev) {
     var pill = kwPillAt(ev);
+    // Eine ausgewählte Handkarte kann auch über die Beschriftung in die jeweilige Reihe gespielt werden.
+    if (pill && pill.classList.contains('zone-label') && App.combat && App.combat.sel && !App.combat.tgtNeed &&
+        pill.closest('.field.p') && canPlayNow(App.combat)) {
+      hideKwTip();
+      return;
+    }
     if (pill) { ev.stopPropagation(); if (pill === kwTipFor && pill !== kwTipShownBy && Date.now() - kwTouchAt > 1200) hideKwTip(); else { showKwTip(pill); kwTipShownBy = pill; } return; }
     if (kwTipFor && kwTipFor !== kwTipShownBy) hideKwTip();
     kwTipShownBy = null;
