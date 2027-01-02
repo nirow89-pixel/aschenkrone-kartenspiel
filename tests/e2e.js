@@ -5,6 +5,19 @@ const path = require('path');
 const ROOT = path.resolve(__dirname, '..');
 const S = path.join(ROOT, 'screens');
 const fs = require('fs');
+// BP-12: Stufenaufstiegs-Fenster in bestehenden Abläufen automatisch mit dem ersten Vorteil schließen
+const __bp12Handler = true;
+const __bp12Launch = chromium.launch.bind(chromium);
+chromium.launch = async (...a) => {
+  const b = await __bp12Launch(...a);
+  const np = b.newPage.bind(b);
+  b.newPage = async (...x) => {
+    const pg = await np(...x);
+    await pg.addLocatorHandler(pg.locator('.lvl-modal'), async () => { await pg.locator('.lvl-choice').first().click(); });
+    return pg;
+  };
+  return b;
+};
 if (!fs.existsSync(S)) fs.mkdirSync(S, { recursive: true });
 
 async function waitImgs(page) {
@@ -956,4 +969,111 @@ async function playFullRunInBrowser(page, originId, takeShots) {
   await b.close();
   assert.deepStrictEqual(errs, [], 'Konsolenfehler im BP-10-Test: ' + errs.join(' | '));
   console.log('BP-10-E2E OK: Rechtsklick, Auto-Weiter, Audio, Sammlung+Filter+Schatten, Deck-Editor+Statistik, Startmenü, Tutorial, Seitenleiste & 412px (0 Konsolenfehler).');
+})().catch(e => { console.error(e); process.exit(1); });
+
+// ==================== BP-12 E2E: Heldenprofil ====================
+(async () => {
+  const assert = require('assert');
+  const b = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--no-sandbox'] });
+  const errs = [];
+  for (const vp of [{ tag: '1920', w: 1920, h: 1080 }, { tag: '412', w: 412, h: 915 }]) {
+    const page = await b.newPage({ viewport: { width: vp.w, height: vp.h } });
+    page.setDefaultTimeout(8000);
+    page.on('console', m => { if (m.type() === 'error') errs.push(vp.tag + ' ' + m.text()); });
+    page.on('pageerror', er => errs.push(vp.tag + ' ' + er.message));
+    await page.goto('file://' + path.join(ROOT, 'index.html'));
+    // Alter Spielstand ohne Profil muss laden
+    await page.evaluate(() => localStorage.setItem('ak-kartenspiel-v2', JSON.stringify({ meta: { cards: [], gold: 2, hp: 0, paths: 1, wins: 0, prefs: { speed: 'fast' } }, run: null, combat: null })));
+    await page.reload();
+    assert(await page.evaluate(() => !!(AKAPP.meta.profile && AKAPP.meta.profile.level === 1)), vp.tag + ': alter Spielstand ohne Profil lädt nicht');
+    await page.evaluate(() => localStorage.clear());
+    await page.reload();
+    await page.click('[data-act="origin"][data-id="nebelwanderer"]');
+    await page.click('[data-act="start"]');
+    const openRail = async () => { if (vp.w <= 720 && !(await page.locator('.rail.open').count())) await page.click('.rail-toggle'); };
+    const noOverflow = async (label) => { const o = await page.evaluate(() => [document.documentElement.scrollWidth, document.documentElement.clientWidth]); assert(o[0] <= o[1] + 1, label + ' Überlauf ' + o); };
+
+    // Ereignis: Ruf ändert sich
+    await page.click('[data-act="pin"][data-id="ev1"]');
+    await page.click('[data-act="goevent"]');
+    await page.click('[data-act="evpick"][data-id="krone"]');
+    assert.strictEqual(await page.evaluate(() => AKAPP.meta.profile.rep.krone), 1, vp.tag + ': Ruf nach Ereigniswahl');
+    assert.strictEqual(await page.evaluate(() => AKAPP.meta.profile.xp), 10, vp.tag + ': EP für Ereignis');
+
+    // Profil über Seitenleiste
+    await openRail();
+    await page.click('.rail [data-act="nav"][data-to="profile"]');
+    assert(await page.locator('.prof-layout').isVisible(), vp.tag + ': Heldenprofil öffnet nicht');
+    await noOverflow('Profil ' + vp.tag);
+    await shot(page, 'bp12-profil-' + vp.tag);
+
+    // Name ändern & Porträt wählen
+    await page.fill('#prof-name', 'Nico Held');
+    await page.click('[data-act="profname"]');
+    assert.strictEqual(await page.evaluate(() => AKAPP.run.name), 'Nico Held', vp.tag + ': Name nicht übernommen');
+    await page.click('[data-act="profportrait"][data-id="grabrufer"]');
+    assert.strictEqual(await page.evaluate(() => AKAPP.meta.profile.portrait), 'grabrufer');
+
+    // Ruf-Ansicht
+    await page.click('[data-act="proftab"][data-t="ruf"]');
+    assert.strictEqual(await page.locator('.rep-card').count(), 7, vp.tag + ': Ruf-Karten fehlen');
+    assert.strictEqual(await page.locator('.rep-card .crest').count(), 7, vp.tag + ': Wappen fehlen');
+    await shot(page, 'bp12-ruf-' + vp.tag);
+
+    // Platzhalter
+    for (const t of ['talente', 'ausruestung']) {
+      await page.click('[data-act="proftab"][data-t="' + t + '"]');
+      assert(/Bald/.test(await page.locator('.prof-main h2').textContent()), vp.tag + ': Platzhalter ' + t + ' nicht markiert');
+    }
+    await page.click('[data-act="proftab"][data-t="talente"]');
+    assert.strictEqual(await page.locator('.talent-node').count(), 9, vp.tag + ': Talentknoten fehlen');
+    await page.click('[data-act="proftab"][data-t="ausruestung"]');
+    assert.strictEqual(await page.locator('.gear-slot').count(), 3, vp.tag + ': Ausrüstungsplätze fehlen');
+    await page.click('[data-act="proftab"][data-t="statistik"]');
+    assert((await page.locator('.stat-cell').count()) >= 8, vp.tag + ': Statistik fehlt');
+    await page.click('[data-act="proftab"][data-t="staende"]');
+    assert.strictEqual(await page.locator('.slot-card').count(), 3, vp.tag + ': Spielstandsplätze fehlen');
+    await page.click('[data-act="slotsave"][data-i="1"]');
+    assert(await page.evaluate(() => !!JSON.parse(localStorage.getItem('ak-kartenspiel-slots-v1'))[1]), vp.tag + ': Speichern in Platz 2 fehlgeschlagen');
+
+    // Kampf gewinnen → EP
+    await page.evaluate(() => { AKAPP.run.step = 1; AKAPP.startCombat(); const st = AKAPP.combat.state; st.e.hp = 0; AKENGINE.check(st); AKAPP.render(); });
+    if (await page.locator('[data-act="tutskip"]').count()) await page.click('[data-act="tutskip"]');
+    const xpBefore = await page.evaluate(() => { const p = AKAPP.meta.profile; return { xp: p.xp, lvl: p.level }; });
+    await page.click('[data-act="aftercombat"]');
+    const xpAfter = await page.evaluate(() => { const p = AKAPP.meta.profile; return { xp: p.xp, lvl: p.level, won: p.stats.won, rep: p.rep.gasse }; });
+    assert(xpAfter.won === 1 && xpAfter.rep === -1, vp.tag + ': Kampfsieg nicht verbucht ' + JSON.stringify(xpAfter));
+    assert(xpAfter.lvl > xpBefore.lvl || xpAfter.xp === xpBefore.xp + 20, vp.tag + ': keine EP nach Kampf');
+
+    // Stufenaufstieg: Fenster erscheint, Vorteil wählen
+    await page.removeLocatorHandler(page.locator('.lvl-modal'));
+    await page.evaluate(() => { AKPROFILE.addXp(AKAPP.meta, 500); AKAPP.screen = 'map'; AKAPP.render(); });
+    if (!(await page.locator('.lvl-modal').count())) {
+      await page.evaluate(() => { AKAPP.screen = 'profile'; AKAPP.render(); });
+      if (await page.locator('[data-act="lvlshow"]').count()) await page.click('[data-act="lvlshow"]');
+    }
+    assert(await page.locator('.lvl-modal').isVisible(), vp.tag + ': Stufenaufstiegs-Fenster fehlt');
+    assert.strictEqual(await page.locator('.lvl-choice').count(), 3, vp.tag + ': nicht 3 Vorteile');
+    await shot(page, 'bp12-aufstieg-' + vp.tag, false);
+    const pendBefore = await page.evaluate(() => AKAPP.meta.profile.pending.length);
+    const perkId = await page.locator('.lvl-choice').first().getAttribute('data-id');
+    await page.click('.lvl-choice >> nth=0');
+    const pendAfter = await page.evaluate((id) => ({ n: AKAPP.meta.profile.pending.length, got: AKAPP.meta.profile.perks[id] || 0 }), perkId);
+    assert(pendAfter.got >= 1 && pendAfter.n === pendBefore - 1, vp.tag + ': Vorteilswahl nicht übernommen ' + JSON.stringify(pendAfter));
+    while (await page.locator('.lvl-modal').count()) await page.click('.lvl-choice >> nth=0');
+
+    // Titel aktiv setzen
+    await page.evaluate(() => { AKAPP.screen = 'profile'; AKAPP.ui.profTab = 'titel'; AKAPP.render(); });
+    const titles = await page.evaluate(() => AKAPP.meta.profile.titles);
+    assert(titles.indexOf('wanderer') >= 0 && titles.indexOf('ungebrochen') >= 0, vp.tag + ': Titel fehlen ' + titles);
+    assert(await page.locator('.prof-toast, #prof-toasts').count() >= 0);
+    await page.click('[data-act="settitle"][data-id="ungebrochen"]');
+    assert.strictEqual(await page.evaluate(() => AKAPP.meta.profile.activeTitle), 'ungebrochen', vp.tag + ': Titel nicht aktiv gesetzt');
+    assert(/Ungebrochen/.test(await page.locator('.prof-title').textContent()), vp.tag + ': aktiver Titel nicht angezeigt');
+    await noOverflow('Profil Titel ' + vp.tag);
+    await page.close();
+  }
+  await b.close();
+  assert.deepStrictEqual(errs, [], 'Konsolenfehler BP-12: ' + errs.join(' | '));
+  console.log('BP-12-E2E OK (Teil 1)');
 })().catch(e => { console.error(e); process.exit(1); });

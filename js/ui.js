@@ -3,6 +3,7 @@
   'use strict';
   var D = G.AKDATA, C = D.CARDS, E = G.AKENGINE, Gm = G.AKGAME;
   function FX() { return G.AKFX || null; }
+  function PROF() { return G.AKPROFILE || null; }
   function AUD() { return G.AKAUDIO || null; }
   function TUT() { return G.AKTUT || null; }
 
@@ -28,7 +29,7 @@
     try {
       var payload = { meta: App.meta, run: null, combat: null };
       if (App.run) {
-        var r = Object.assign({}, App.run); delete r.rand;
+        var r = Object.assign({}, App.run); delete r.rand; delete r._meta;
         payload.run = r;
       }
       if (App.combat && App.combat.state && !App.combat.state.over) {
@@ -80,7 +81,9 @@
       var o = JSON.parse(raw);
       App.meta = Object.assign(Gm.newMeta(), o.meta || {});
       App.meta.prefs = Object.assign(defaultPrefs(), App.meta.prefs || {});
-      if (o.run) App.run = Gm.restore(o.run);
+      if (o.run) App.run = Gm.restore(o.run, App.meta);
+      if (PROF()) PROF().ensure(App.meta);
+      Gm.meta = App.meta;
       if (o.combat && o.combat.state && App.run && D.ENEMIES[o.combat.encId]) {
         App.combat = {
           state: o.combat.state, enc: D.ENEMIES[o.combat.encId],
@@ -104,6 +107,7 @@
 
   function screenOf() {
     if (App.screen === 'collection') return 'collection';
+    if (App.screen === 'profile') return 'profile';
     if (App.screen === 'menu') return 'menu';
     if (!App.run) return 'menu';
     if (App.combat) return 'combat';
@@ -262,6 +266,7 @@
     map: '<svg viewBox="0 0 24 24"><path d="M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2z"/><path d="M9 4v14M15 6v14"/></svg>',
     shop: '<svg viewBox="0 0 24 24"><path d="M4 9l1.5-5h13L20 9"/><path d="M4 9c0 1.7 1.3 3 3 3s3-1.3 3-3c0 1.7 1.3 3 3 3s3-1.3 3-3c0 1.7 1.3 3 3 3s3-1.3 3-3"/><path d="M6 12v8h12v-8"/></svg>',
     deck: '<svg viewBox="0 0 24 24"><rect x="7" y="4" width="11" height="15" rx="1"/><path d="M4 7v13h11"/></svg>',
+    profile: '<svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7"/></svg>',
     collection: '<svg viewBox="0 0 24 24"><rect x="3" y="4" width="7" height="7" rx="1"/><rect x="14" y="4" width="7" height="7" rx="1"/><rect x="3" y="13" width="7" height="7" rx="1"/><rect x="14" y="13" width="7" height="7" rx="1"/></svg>',
     rules: '<svg viewBox="0 0 24 24"><path d="M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3z"/><path d="M9 8h7M9 12h7"/></svg>',
     settings: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/></svg>',
@@ -304,6 +309,7 @@
       items.push(['nav', 'shop', 'Händler', sc === 'shop', inC || done]);
       items.push(['nav', 'deck', 'Deck-Editor', sc === 'deck', inC || done]);
     }
+    items.push(['nav', 'profile', 'Heldenprofil', sc === 'profile', inC]);
     items.push(['nav', 'collection', 'Sammlung', sc === 'collection', inC]);
     items.push(['ovl', 'rules', 'Regeln', false, false]);
     items.push(['ovl', 'settings', 'Optionen', false, false]);
@@ -535,6 +541,11 @@
     h += '<div class="shop-kicker">' + esc(sc.keeper ? sc.keeper + ' · ' : '') + esc(sc.sub || '') + '</div><h1>' + esc(sc.name) + '</h1>';
     h += '<p class="shop-greeting">' + esc(sc.greeting || sc.quote || '') + '</p></div>';
     h += '<div class="gold">Gold <b>' + r.gold + '</b></div></header>';
+    if (PROF()) {
+      var srep = PROF().shopRep(App.meta, shopId), pf = PROF().priceFactor(App.meta, shopId);
+      if (srep >= 2) h += '<div class="shop-rep good">Ruf ' + (srep >= 3 ? 'verbündet' : 'freundlich') + ': ' + Math.round((1 - pf) * 100) + ' % Rabatt' + (srep >= 3 ? ' · Sonderangebot freigeschaltet' : '') + '</div>';
+      else if (srep <= -2) h += '<div class="shop-rep bad">Ruf feindlich: Preise +' + Math.round((pf - 1) * 100) + ' %</div>';
+    }
     h += '<nav class="shop-switch" aria-label="Händler wählen">';
     Object.keys(D.SHOPS).forEach(function (id) {
       var sh = D.SHOPS[id], locked = Gm.shopLocked(r, id), active = shopId === id;
@@ -548,7 +559,7 @@
     wares.forEach(function (w, i) {
       if (w.sold) { h += '<div class="ware sold"><span class="muted">Verkauft</span></div>'; return; }
       var sel = App.ui.sel && App.ui.sel.kind === 'ware' && App.ui.sel.idx === i;
-      var price = Gm.price(w.id), can = r.gold >= price;
+      var price = Gm.buyPrice(r, shopId, w.id), can = r.gold >= price;
       h += '<div class="ware ' + (can ? 'affordable' : 'unaffordable') + (sel ? ' selected' : '') + '">' + card({ uid: 'w' + i, id: w.id, lvl: 0 }, { size: 'sm', taxed: E.taxed(w.id, stand), cls: sel ? 'sel' : '', attrs: 'role="button" tabindex="0" data-act="selware" data-i="' + i + '"' });
       h += '<div class="wprice"><i class="coin" aria-hidden="true"></i><b>' + price + ' Gold</b></div>';
       h += '<div class="wstate">' + (can ? 'Bezahlbar' : 'Es fehlen ' + (price - r.gold) + ' Gold') + '</div></div>';
@@ -560,7 +571,7 @@
     if (App.ui.sel && App.ui.sel.kind === 'ware') {
       var w = wares[App.ui.sel.idx];
       if (w && !w.sold) {
-        var instW = { uid: 'pv', id: w.id, lvl: 0 }, wp = Gm.price(w.id);
+        var instW = { uid: 'pv', id: w.id, lvl: 0 }, wp = Gm.buyPrice(r, shopId, w.id);
         h += '<div class="sdcard">' + card(instW, { size: 'lg', taxed: E.taxed(w.id, stand) }) + '</div>';
         h += '<div class="sdprice' + (r.gold < wp ? ' insufficient' : '') + '"><span>Kaufpreis</span><b>' + wp + ' Gold</b></div>';
         h += '<div class="btn-row"><button class="btn primary" data-act="buy" data-i="' + App.ui.sel.idx + '"' + (r.gold < wp ? ' disabled' : '') + '>Kaufen</button></div>';
@@ -568,7 +579,7 @@
     } else if (App.ui.sel && App.ui.sel.kind === 'deck') {
       var instD = r.deck.filter(function (c) { return c.uid === App.ui.sel.uid; })[0];
       if (instD) {
-        var upC = Gm.upCost(instD, r), sellP = Gm.sellPrice(instD);
+        var upC = Gm.upCost(instD, r, shopId), sellP = Gm.sellPrice(instD);
         h += '<div class="sdcard">' + card(instD, { size: 'lg', taxed: E.taxed(instD.id, stand) }) + '</div>';
         if (sc.smith) {
           if (!instD.lvl) {
@@ -579,7 +590,7 @@
           h += '<div class="shop-note">Aufwerten ist nur bei einem Schmied möglich, zum Beispiel in Brannas Schmiede.</div>';
         }
         h += '<div class="sdprice"><span>Verkauf</span><b>+' + sellP + ' Gold</b></div>';
-        h += '<div class="btn-row"><button class="btn" data-act="sell" data-uid="' + instD.uid + '"' + (r.deck.length <= 20 ? ' disabled' : '') + '>Verkaufen (+' + sellP + ' G)</button></div>';
+        h += '<div class="btn-row"><button class="btn" data-act="sell" data-uid="' + instD.uid + '"' + (r.deck.length <= Gm.minDeck(r) ? ' disabled' : '') + '>Verkaufen (+' + sellP + ' G)</button></div>';
       }
     } else {
       h += '<div class="sdempty"><span class="sdempty-orn" aria-hidden="true">◇</span><p>Wählt eine Ware zum Kaufen oder eine eigene Karte zum ' + (sc.smith ? 'Aufwerten oder Verkaufen' : 'Verkaufen') + '.</p></div>';
@@ -703,7 +714,7 @@
     var r = App.run, stand = E.standing(r.deck, hero().facs);
     var df = App.ui.de || (App.ui.de = { fac: 'all', type: App.ui.deckFilter || 'all', cost: 'all', elem: 'all', kw: 'all' });
     df.type = App.ui.deckFilter || df.type || 'all';
-    var h = '<div class="h-row"><h1>Deck-Editor</h1><span class="sub">' + r.deck.length + ' Karten (min. 20) · ' + r.gold + ' Gold · Stehend: ' + stand.map(function (f) { return fac(f).name; }).join(', ') + '</span></div>';
+    var h = '<div class="h-row"><h1>Deck-Editor</h1><span class="sub">' + r.deck.length + ' Karten (min. ' + Gm.minDeck(r) + ') · ' + r.gold + ' Gold · Stehend: ' + stand.map(function (f) { return fac(f).name; }).join(', ') + '</span></div>';
 
     // Kostenkurve + Statistik berechnen
     var curve = [0, 0, 0, 0, 0, 0], costSum = 0;
@@ -799,7 +810,7 @@
       h += '<div class="sdcard">' + card(selC, { size: 'lg', taxed: E.taxed(selC.id, stand) }) + '</div>';
       h += '<div class="btn-row" style="margin-top:10px;justify-content:center">';
       if (selC.lvl) h += '<span class="muted">★ Aufgewertet</span>';
-      h += '<button class="btn" data-act="deremove" data-uid="' + selC.uid + '"' + (r.deck.length <= 20 ? ' disabled' : '') + '>Aus Deck entfernen</button>';
+      h += '<button class="btn" data-act="deremove" data-uid="' + selC.uid + '"' + (r.deck.length <= Gm.minDeck(r) ? ' disabled' : '') + '>Aus Deck entfernen</button>';
       h += '</div>';
     }
     if (App.ui.msg) h += '<div class="msgline" style="margin-top:8px">' + esc(App.ui.msg) + '</div>';
@@ -1337,6 +1348,202 @@
     return h;
   }
 
+  /* ---------- Heldenprofil (BP-12) ---------- */
+  var PROF_TABS = [['bogen', 'Heldenbogen'], ['stufe', 'Stufe & EP'], ['ruf', 'Ruf'], ['titel', 'Titel & Erfolge'], ['talente', 'Talentbaum'], ['ausruestung', 'Ausrüstung'], ['statistik', 'Statistik'], ['staende', 'Spielstände']];
+  function crestSvg(fid) {
+    var col = fac(fid).color || '#c9a66b';
+    return '<svg class="crest" viewBox="0 0 40 46" aria-hidden="true"><path d="M20 2 L37 8 V22 C37 33 30 41 20 44 C10 41 3 33 3 22 V8 Z" fill="' + col + '" fill-opacity=".22" stroke="' + col + '" stroke-width="2"/><path d="M20 11 L23.5 19 L32 19.5 L25.5 24.8 L27.6 33 L20 28.4 L12.4 33 L14.5 24.8 L8 19.5 L16.5 19 Z" fill="' + col + '" fill-opacity=".85"/></svg>';
+  }
+  function fmtPlay(ms) {
+    var m = Math.floor((ms || 0) / 60000);
+    return m >= 60 ? Math.floor(m / 60) + ' h ' + (m % 60) + ' min' : m + ' min';
+  }
+  function fmtDate(t) { try { var d = new Date(t); return d.toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit' }) + ' ' + d.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' }); } catch (e) { return ''; } }
+
+  function sProfile() {
+    var P = PROF(); if (!P) return '';
+    var meta = App.meta, p = P.ensure(meta), run = App.run;
+    var tab = App.ui.profTab || 'bogen';
+    var heroId = p.portrait || (run ? run.heroId : App.ui.origin) || 'nebelwanderer';
+    var h0 = D.HEROES[heroId] || D.HEROES.nebelwanderer;
+    var originId = run ? run.heroId : heroId;
+    var origin = D.HEROES[originId] || h0;
+    var title = p.activeTitle && P.TITLES[p.activeTitle] ? P.TITLES[p.activeTitle] : null;
+    var need = P.xpForNext(p.level);
+    var pct = p.level >= P.MAX_LEVEL ? 100 : Math.round(p.xp * 100 / Math.max(1, need));
+    var nm = p.name || (run ? run.name : '') || 'Namenlos';
+
+    var h = '<div class="h-row"><h1>Heldenprofil</h1><span class="sub">Stufe ' + p.level + (title ? ' · ' + esc(title.name) : '') + '</span></div>';
+    h += '<nav class="prof-tabs" aria-label="Profilbereiche">' + PROF_TABS.map(function (t) {
+      var ph = (t[0] === 'talente' || t[0] === 'ausruestung') ? '<i class="bald">Bald</i>' : '';
+      return '<button class="btn small' + (tab === t[0] ? ' primary' : '') + '" data-act="proftab" data-t="' + t[0] + '">' + t[1] + ph + '</button>';
+    }).join('') + '</nav>';
+
+    if (p.pending.length) {
+      h += '<div class="panel tight prof-pending"><b>Stufenaufstieg offen!</b> Wählt einen Vorteil für Stufe ' + p.pending[0].level + '. <button class="btn small primary" data-act="lvlshow">Auswahl öffnen</button></div>';
+    }
+
+    h += '<div class="prof-layout"><aside class="panel prof-hero">';
+    h += '<div class="prof-portrait"><img src="' + img(h0.art) + '" alt="' + esc(h0.name) + '"><span class="prof-lvl" title="Stufe">' + p.level + '</span></div>';
+    h += '<div class="prof-name">' + esc(nm) + '</div>';
+    h += '<div class="prof-title">' + (title ? esc(title.name) : '<span class="muted">Kein Titel</span>') + '</div>';
+    h += '<div class="muted prof-origin">' + esc(origin.name) + '</div>';
+    h += '<div class="prof-xp"><div class="prof-xpbar"><i style="width:' + pct + '%"></i></div><span>' + (p.level >= P.MAX_LEVEL ? 'Höchststufe' : p.xp + ' / ' + need + ' EP') + '</span></div>';
+    h += '<div class="prof-mini"><span>Siege <b>' + p.stats.won + '</b></span><span>Titel <b>' + p.titles.length + '</b></span></div>';
+    h += '</aside><section class="panel prof-main">';
+
+    if (tab === 'bogen') {
+      h += '<h2>Heldenbogen</h2><div class="prof-form">';
+      h += '<label>Name <input id="prof-name" maxlength="24" value="' + esc(nm) + '"></label>';
+      h += '<button class="btn small" data-act="profname">Namen übernehmen</button></div>';
+      h += '<div class="prof-portraits"><span class="muted">Porträt</span>' + Object.keys(D.HEROES).map(function (id) {
+        return '<button class="prof-pick' + (id === heroId ? ' on' : '') + '" data-act="profportrait" data-id="' + id + '" title="' + esc(D.HEROES[id].name) + '"><img src="' + img(D.HEROES[id].art) + '" alt="' + esc(D.HEROES[id].name) + '"></button>';
+      }).join('') + '</div>';
+      h += '<div class="prof-kv"><div><span>Herkunft</span><b>' + esc(origin.name) + '</b></div><div><span>Aktiver Titel</span><b>' + (title ? esc(title.name) : '—') + '</b></div><div><span>Stufe</span><b>' + p.level + '</b></div></div>';
+      h += '<h3>Chronik</h3><div class="chronik">';
+      if (!p.chronicle.length) h += '<p class="muted">Noch keine Einträge. Beginnt einen Pfad, dann schreibt die Chronik Entscheidungen und Meilensteine mit.</p>';
+      p.chronicle.slice().reverse().slice(0, 14).forEach(function (c) { h += '<div class="chron-row"><time>' + fmtDate(c.t) + '</time><span>' + esc(c.text) + '</span></div>'; });
+      h += '</div>';
+    } else if (tab === 'stufe') {
+      h += '<h2>Stufe &amp; EP</h2>';
+      h += '<p>Stufe <b>' + p.level + '</b> von ' + P.MAX_LEVEL + (p.level >= P.MAX_LEVEL ? ' (Höchststufe)' : ' · noch ' + Math.max(0, need - p.xp) + ' EP bis Stufe ' + (p.level + 1)) + '</p>';
+      h += '<div class="prof-xp wide"><div class="prof-xpbar"><i style="width:' + pct + '%"></i></div><span>' + (p.level >= P.MAX_LEVEL ? '' : p.xp + ' / ' + need + ' EP') + '</span></div>';
+      h += '<p class="muted">EP: Sieg ' + P.XP.fight + ' · Elite-Sieg ' + P.XP.elite + ' · Boss-Sieg ' + P.XP.boss + ' · Niederlage ' + P.XP.loss + ' · Ereignis ' + P.XP.event + ' · Pfad abgeschlossen ' + P.XP.pathWin + '. Jeder Aufstieg bietet 3 Vorteile zur Wahl.</p>';
+      h += '<h3>Gewählte Vorteile</h3><div class="perk-list">';
+      var any = false;
+      Object.keys(P.PERKS).forEach(function (id) {
+        var n = p.perks[id] || 0; if (!n) return; any = true;
+        h += '<div class="perk-item"><b>' + esc(P.PERKS[id].name) + (n > 1 ? ' ×' + n : '') + '</b><span>' + esc(P.PERKS[id].text) + '</span></div>';
+      });
+      if (!any) h += '<p class="muted">Noch keine Vorteile gewählt.</p>';
+      h += '</div>';
+    } else if (tab === 'ruf') {
+      h += '<h2>Ruf bei den Fraktionen</h2><p class="muted">Ruf reicht von −3 bis +3. Ab +2 gibt es bei zugehörigen Händlern 10 % Rabatt, bei +3 20 % und ein Sonderangebot. Ab −2 gilt die Fraktion als feindlich (Preise +10 %; später Auslöser für Elitekämpfe). Siege gegen eine Fraktion senken ihren Ruf um 1, Ereignisentscheidungen verschieben ihn.</p>';
+      h += '<div class="rep-grid">';
+      P.FACS.forEach(function (f) {
+        var v = p.rep[f] || 0, col = fac(f).color;
+        h += '<div class="rep-card' + (v <= -2 ? ' hostile' : v >= 2 ? ' friendly' : '') + '" style="--fc:' + col + '">' + crestSvg(f);
+        h += '<div class="rep-info"><b>' + esc(fac(f).name) + '</b><span class="rep-label">' + P.repLabel(v) + '</span>';
+        h += '<div class="rep-meter">' + [-3, -2, -1, 0, 1, 2, 3].map(function (k) {
+          var on = (k === 0) || (v > 0 && k > 0 && k <= v) || (v < 0 && k < 0 && k >= v);
+          return '<i class="' + (k === 0 ? 'zero' : k < 0 ? 'neg' : 'pos') + (on ? ' on' : '') + '"></i>';
+        }).join('') + '</div><span class="rep-val">' + (v > 0 ? '+' : '') + v + '</span></div></div>';
+      });
+      h += '</div>';
+    } else if (tab === 'titel') {
+      h += '<h2>Titel &amp; Erfolge</h2><div class="title-grid">';
+      Object.keys(P.TITLES).forEach(function (id) {
+        var t = P.TITLES[id], got = p.titles.indexOf(id) >= 0, act = p.activeTitle === id;
+        h += '<div class="title-card' + (got ? ' got' : ' locked') + (act ? ' active' : '') + '"><div class="title-head"><b>' + (got ? esc(t.name) : '???') + '</b><i class="tkind ' + t.kind + '">' + (t.kind === 'bonus' ? 'kleiner Bonus' : 'kosmetisch') + '</i></div>';
+        h += '<span>' + esc(t.desc) + '</span>' + (t.bonus ? '<span class="muted">Bonus: ' + esc(t.bonus) + '</span>' : '');
+        if (got) h += '<button class="btn small' + (act ? ' primary' : '') + '" data-act="settitle" data-id="' + id + '">' + (act ? 'Aktiv' : 'Als Titel tragen') + '</button>';
+        h += '</div>';
+      });
+      h += '</div>';
+    } else if (tab === 'talente') {
+      var pts = Math.max(0, p.level - 1);
+      h += '<h2>Talentbaum <i class="bald big">Bald · Vorschau</i></h2><p class="muted">Talentpunkte: <b>' + pts + '</b> (1 je Stufe ab Stufe 2). Sie sammeln sich bereits, können aber noch nicht ausgegeben werden.</p><div class="talent-grid">';
+      Object.keys(P.TALENTS).forEach(function (b) {
+        var br = P.TALENTS[b];
+        h += '<div class="talent-branch"><h3>' + br.name + '</h3>' + br.nodes.map(function (n, i) {
+          return (i ? '<div class="talent-link"></div>' : '') + '<div class="talent-node locked"><span>' + esc(n[0]) + '</span><small>' + n[1] + ' P</small></div>';
+        }).join('') + '</div>';
+      });
+      h += '</div>';
+    } else if (tab === 'ausruestung') {
+      h += '<h2>Heldenausrüstung <i class="bald big">Bald · Vorschau</i></h2><p class="muted">Amulett, Ring und Mantel begleiten den Helden außerhalb des Decks. Noch ohne Wirkung.</p><div class="gear-row">';
+      [['amulett', 'Amulett'], ['ring', 'Ring'], ['mantel', 'Mantel']].forEach(function (s) {
+        var it = p.gear[s[0]];
+        h += '<div class="gear-slot' + (it ? ' filled' : '') + '"><div class="gear-ico">' + (it ? '<img src="' + img('kronenring') + '" alt="">' : '') + '</div><b>' + s[1] + '</b><span class="muted">' + (it ? 'Angelaufenes Amulett (Demo, ohne Wirkung)' : 'Leer') + '</span></div>';
+      });
+      h += '</div>';
+    } else if (tab === 'statistik') {
+      var mp = P.mostPlayed(meta), ff = P.favFaction(meta, run);
+      h += '<h2>Statistik</h2><div class="stat-grid">';
+      [['Kämpfe gewonnen', p.stats.won], ['Kämpfe verloren', p.stats.lost], ['Elite-Siege', p.stats.eliteWon], ['Boss-Siege', p.stats.bossWon],
+       ['Pfade gespielt', p.stats.paths], ['Pfade abgeschlossen', p.stats.pathsWon],
+       ['Meistgespielte Karte', mp ? C[mp].name + ' (' + p.stats.played[mp] + '×)' : '—'],
+       ['Lieblingsfraktion', ff ? fac(ff).name : '—'],
+       ['Höchstes Leben im Kampf', p.stats.maxHp || '—'], ['Spielzeit', fmtPlay(p.stats.playMs)]
+      ].forEach(function (x) { h += '<div class="stat-cell"><span>' + x[0] + '</span><b>' + esc(x[1]) + '</b></div>'; });
+      h += '</div>';
+    } else if (tab === 'staende') {
+      h += '<h2>Spielstände</h2><p class="muted">Drei Plätze. Speichern legt den aktuellen Stand in einen Platz, Laden stellt ihn wieder her.</p><div class="slot-grid">';
+      readSlots().forEach(function (sl, i) {
+        h += '<div class="slot-card' + (sl ? '' : ' empty') + '"><b>Platz ' + (i + 1) + '</b>';
+        if (sl) {
+          var sr = sl.run, sp = sl.meta && sl.meta.profile;
+          h += '<span>' + esc((sp && sp.name) || (sr && sr.name) || 'Ohne Pfad') + '</span><span class="muted">' + (sr ? 'Pfad ' + Math.min(sr.step + 1, D.STEPS.length) + '/' + D.STEPS.length + ' · ' + sr.gold + ' Gold' : 'Kein laufender Pfad') + (sp ? ' · Stufe ' + sp.level : '') + '</span><span class="muted">' + fmtDate(sl.savedAt) + '</span>';
+        } else h += '<span class="muted">Leer</span>';
+        h += '<div class="btn-row"><button class="btn small" data-act="slotsave" data-i="' + i + '">Speichern</button>' + (sl ? '<button class="btn small primary" data-act="slotload" data-i="' + i + '">Laden</button><button class="btn small" data-act="slotdel" data-i="' + i + '">Löschen</button>' : '') + '</div></div>';
+      });
+      h += '</div>';
+      if (App.ui.msg) h += '<div class="msgline">' + esc(App.ui.msg) + '</div>';
+    }
+    h += '</section></div>';
+    return h;
+  }
+
+  /* ---------- Spielstände (3 Plätze) ---------- */
+  var SLOTS_KEY = 'ak-kartenspiel-slots-v1';
+  function readSlots() {
+    try { var a = JSON.parse(localStorage.getItem(SLOTS_KEY) || '[]'); if (!Array.isArray(a)) a = []; while (a.length < 3) a.push(null); return a.slice(0, 3); } catch (e) { return [null, null, null]; }
+  }
+  function writeSlots(a) { try { localStorage.setItem(SLOTS_KEY, JSON.stringify(a)); } catch (e) {} }
+  function currentPayload() {
+    var r = App.run ? Object.assign({}, App.run) : null; if (r) { delete r.rand; delete r._meta; }
+    var cb = null;
+    if (App.combat && App.combat.state && !App.combat.state.over) cb = { state: App.combat.state, encId: App.combat.enc.id, phase: App.combat.phase, incoming: App.combat.incoming || [] };
+    return { meta: App.meta, run: r, combat: cb, savedAt: Date.now() };
+  }
+
+  /* ---------- Profil-Ereignisse: EP, Ruf, Titel, Toasts, Stufenaufstieg ---------- */
+  var profToasts = [], lvlOpen = false;
+  function profToast(html, cls) {
+    profToasts.push({ html: html, cls: cls || '' });
+    flushToasts();
+  }
+  function flushToasts() {
+    var box = document.getElementById('prof-toasts');
+    if (!box) { box = document.createElement('div'); box.id = 'prof-toasts'; box.className = 'prof-toasts'; document.body.appendChild(box); }
+    while (profToasts.length) {
+      var t = profToasts.shift();
+      var d = document.createElement('div');
+      d.className = 'prof-toast ' + t.cls; d.innerHTML = t.html;
+      box.appendChild(d);
+      (function (el2) { setTimeout(function () { el2.classList.add('out'); setTimeout(function () { if (el2.parentNode) el2.parentNode.removeChild(el2); }, 500); }, 4200); })(d);
+    }
+  }
+  function profAfter(res, xpLabel) {
+    if (!res) return;
+    if (res.xp) profToast('<b>+' + res.xp + ' EP</b>' + (xpLabel ? ' · ' + esc(xpLabel) : ''), 'xp');
+    (res.titles || []).forEach(function (t) { profToast('<small>Erfolg freigeschaltet</small><b>' + esc(t.name) + '</b><span>' + esc(t.desc) + '</span>', 'title'); });
+    if (res.ups && res.ups.length) lvlOpen = true;
+  }
+  function levelUpHtml() {
+    var P = PROF(); if (!P || !lvlOpen) return '';
+    var p = P.ensure(App.meta);
+    if (!p.pending.length) { lvlOpen = false; return ''; }
+    var cur = p.pending[0];
+    var h = '<div class="modal lvl-modal" role="dialog" aria-label="Stufenaufstieg"><div class="lvl-burst" aria-hidden="true"></div><div class="box lvl-box">';
+    h += '<div class="lvl-kicker">Stufenaufstieg</div><div class="lvl-num">' + cur.level + '</div><h2>Stufe ' + cur.level + ' erreicht!</h2><p class="muted">Wählt einen Vorteil:</p><div class="lvl-choices">';
+    cur.offer.forEach(function (id) {
+      var pk = P.PERKS[id], n = p.perks[id] || 0;
+      h += '<button class="lvl-choice" data-act="perkpick" data-id="' + id + '"><b>' + esc(pk.name) + '</b><span>' + esc(pk.text) + '</span>' + (pk.max > 1 ? '<small>' + n + '/' + pk.max + '</small>' : '') + '</button>';
+    });
+    h += '</div></div></div>';
+    return h;
+  }
+
+  /* Spielzeit zählen (nur bei sichtbarem Fenster) */
+  var playTick = Date.now();
+  setInterval(function () {
+    var n = Date.now(), d = n - playTick; playTick = n;
+    if (document.hidden || !App.meta || d > 60000) return;
+    PROF() && (PROF().ensure(App.meta).stats.playMs += d);
+  }, 15000);
+  window.addEventListener('beforeunload', function () { try { save(); } catch (e) {} });
+
   /* ---------- Overlays: Sammlung, Regeln & Mechaniken, Einstellungen, Credits ---------- */
   function overlayHtml() {
     var o = App.ovl; if (!o) return '';
@@ -1748,10 +1955,15 @@
 
   function render() {
     clearAutoAdv();
+    if (PROF()) PROF().ensure(App.meta);
+    Gm.meta = App.meta;
+    if (App.run && !App.run._meta) App.run._meta = App.meta;
+    if (PROF() && App.combat && App.combat.state && App.combat.state.p) { var pp = PROF().ensure(App.meta); if (App.combat.state.p.hp > pp.stats.maxHp) pp.stats.maxHp = App.combat.state.p.hp; }
     if (App.combat && !App.combat.step) App.combat.step = 'main'; // ältere Spielstände
     var sc = screenOf(), html = '<div class="shell sc-' + sc + '">' + topbar(sc) + '<div class="wrap">';
     if (sc === 'menu') html += sMenu();
     else if (sc === 'collection') html += sCollection();
+    else if (sc === 'profile') html += sProfile();
     else if (sc === 'map') html += sMap();
     else if (sc === 'shop') html += sShop();
     else if (sc === 'deck') html += sDeckEditor();
@@ -1759,7 +1971,7 @@
     else if (sc === 'combat') html += sCombat();
     else if (sc === 'reward') html += sReward();
     else if (sc === 'pathend') html += sEnd();
-    html += '</div></div>' + overlayHtml() + (sc === 'combat' && TUT() ? TUT().html() : '') + '<div class="kwtip" id="kwtip" hidden></div>';
+    html += '</div></div>' + levelUpHtml() + overlayHtml() + (sc === 'combat' && TUT() ? TUT().html() : '') + '<div class="kwtip" id="kwtip" hidden></div>';
     el('app').innerHTML = html;
     document.body.classList.toggle('is-combat', sc === 'combat');
     if (sc === 'menu') startMenuEmbers(); else stopMenuEmbers();
@@ -1774,6 +1986,7 @@
       AUD().setTheme(th);
     }
     if (sc === 'combat') scheduleAutoAdvance();
+    flushToasts();
     save();
   }
 
@@ -1784,7 +1997,7 @@
     Object.keys(en.deck).forEach(function (id) { for (var q = 0; q < en.deck[id]; q++) edeck.push({ uid: 'e' + (u++), id: id, lvl: 0 }); });
     var st = E.newCombat({
       seed: (r.seed * 131 + r.step * 29 + Date.now() % 997) | 0,
-      playerName: r.name, playerHp: D.START_HP || 25, playerWill: r.startWill, playerDeck: r.deck, pref: h.facs, talent: h.talent,
+      playerName: r.name, playerHp: (D.START_HP || 25) + (r.startHpBonus || 0), playerWill: r.startWill, playerDeck: r.deck, pref: h.facs, talent: h.talent,
       enemyName: en.name, enemyHp: D.START_HP || 25, enemyDeck: edeck, aggr: en.aggr,
       locKey: en.loc, locIdx: Gm.pickLocIdx(r, en.loc), extraWin: en.extraWin || null, specialRule: en.specialRule || null
     });
@@ -1836,6 +2049,7 @@
       render(); return;
     }
     if (!r.ok) { c.msg = r.why; render(); return; }
+    if (PROF() && inst) PROF().onCardPlayed(App.meta, inst.id);
     var base = inst ? C[inst.id] : null;
     clearSel(c); c.msg = '';
     render();
@@ -2018,6 +2232,37 @@
     if (act === 'rtab') { App.ui.rulesTab = t.dataset.t; render(); return; }
     if (act === 'cfilter') { App.ui.col.fac = t.dataset.f; render(); return; }
     if (act === 'colreset') { App.ui.col = { fac: 'all', elem: 'all', type: 'all', cost: 'all', rar: 'all', found: 'all', q: '' }; render(); return; }
+    if (act === 'proftab') { App.ui.profTab = t.dataset.t; App.ui.msg = ''; render(); return; }
+    if (act === 'profname') {
+      var pn = document.getElementById('prof-name'), nv = pn ? pn.value.trim().slice(0, 24) : '';
+      if (nv && PROF()) { var pr0 = PROF().ensure(App.meta); if (pr0.name !== nv) { pr0.name = nv; PROF().log(App.meta, 'Name geändert zu „' + nv + '“.'); } if (App.run) App.run.name = nv; App.ui.nameInput = nv; }
+      render(); return;
+    }
+    if (act === 'profportrait') { if (PROF() && D.HEROES[t.dataset.id]) PROF().ensure(App.meta).portrait = t.dataset.id; render(); return; }
+    if (act === 'settitle') { if (PROF()) PROF().setTitle(App.meta, t.dataset.id); render(); return; }
+    if (act === 'lvlshow') { lvlOpen = true; render(); return; }
+    if (act === 'perkpick') {
+      if (PROF()) { var pc = PROF().choosePerk(App.meta, t.dataset.id); if (pc.ok) profToast('<b>' + esc(pc.perk.name) + '</b><span>' + esc(pc.perk.text) + '</span>', 'xp'); }
+      if (PROF() && !PROF().ensure(App.meta).pending.length) lvlOpen = false;
+      render(); return;
+    }
+    if (act === 'slotsave') { var sa = readSlots(); sa[+t.dataset.i] = currentPayload(); writeSlots(sa); App.ui.msg = 'Spielstand in Platz ' + (+t.dataset.i + 1) + ' gespeichert.'; render(); return; }
+    if (act === 'slotload') {
+      var sl = readSlots()[+t.dataset.i];
+      if (sl) {
+        App.meta = Object.assign(Gm.newMeta(), sl.meta || {});
+        App.meta.prefs = Object.assign(defaultPrefs(), App.meta.prefs || {});
+        App.run = sl.run ? Gm.restore(sl.run, App.meta) : null;
+        App.combat = null;
+        if (sl.combat && sl.combat.state && App.run && D.ENEMIES[sl.combat.encId]) App.combat = { state: sl.combat.state, enc: D.ENEMIES[sl.combat.encId], phase: sl.combat.phase || 'p', sel: null, eqSel: null, tgtNeed: null, press: {}, blocks: {}, blkSel: null, incoming: sl.combat.incoming || [], msg: 'Kampf aus Spielstand fortgesetzt.', pvUid: null, busy: false };
+        if (PROF()) PROF().ensure(App.meta);
+        Gm.meta = App.meta; ensureSeen();
+        App.screen = App.combat ? 'combat' : (App.run ? 'map' : 'menu');
+        App.ui.msg = '';
+      }
+      render(); return;
+    }
+    if (act === 'slotdel') { var sd = readSlots(); sd[+t.dataset.i] = null; writeSlots(sd); App.ui.msg = 'Platz ' + (+t.dataset.i + 1) + ' gelöscht.'; render(); return; }
     if (act === 'colback') { App.screen = (App.ui.prevScreen && App.ui.prevScreen !== 'collection') ? App.ui.prevScreen : (App.run ? 'map' : 'menu'); render(); return; }
     if (act === 'colinspect') { var ccid = t.dataset.cid; if (ccid && C[ccid]) { App.ui.inspectUid = null; App.ui.inspectCard = { uid: 'col_' + ccid, id: ccid, lvl: 0 }; App.ovl = 'inspect'; render(); } return; }
     if (act === 'dereset') { App.ui.deckFilter = 'all'; App.ui.de = { fac: 'all', type: 'all', cost: 'all', elem: 'all', kw: 'all' }; render(); return; }
@@ -2051,6 +2296,7 @@
       else if (t.dataset.to === 'shop') { App.screen = 'shop'; if (App.run && App.run.shops) { var sh = App.run.shops[App.ui.shopId || 'maera'] || []; markSeen(sh.map(function (w) { return w.id; })); } }
       else if (t.dataset.to === 'deck') { App.screen = 'deck'; }
       else if (t.dataset.to === 'menu') { App.screen = 'menu'; }
+      else if (t.dataset.to === 'profile') { if (screenOf() !== 'profile') App.ui.prevScreen = screenOf(); App.screen = 'profile'; App.ui.profTab = App.ui.profTab || 'bogen'; }
       render(); return;
     }
     if (act === 'continue') {
@@ -2065,6 +2311,7 @@
       App.combat = null;
       App.run = Gm.newRun(App.ui.origin, nm, App.meta, Date.now() % 100000 + 1);
       markSeen(App.run.deck.map(function (c) { return c.id; }));
+      if (PROF()) { var tStart = PROF().onRunStart(App.meta, App.run); (tStart || []).forEach(function (t) { profToast('<small>Erfolg freigeschaltet</small><b>' + esc(t.name) + '</b><span>' + esc(t.desc) + '</span>', 'title'); }); }
       App.ui.region = 'unterorten'; App.ui.pin = 'ev1'; App.screen = 'map';
       render(); return;
     }
@@ -2089,11 +2336,11 @@
     if (act === 'deremove') { var rdr = Gm.removeCard(App.run, t.dataset.uid); App.ui.msg = rdr.ok ? 'Karte aus dem Deck entfernt.' : rdr.why; if (rdr.ok) App.ui.deckSel = null; render(); return; }
 
     // Ereignis, Belohnung, Pfadende
-    if (act === 'evpick') { Gm.applyEvent(App.run, t.dataset.ev, t.dataset.id); render(); return; }
+    if (act === 'evpick') { Gm.applyEvent(App.run, t.dataset.ev, t.dataset.id); if (PROF()) profAfter(PROF().onEvent(App.meta, App.run, t.dataset.ev, t.dataset.id), 'Ereignis'); render(); return; }
     if (act === 'pickrew') { Gm.pickReward(App.run, t.dataset.id || null); App.screen = App.run.result ? 'pathend' : 'map'; App.ui.pin = nextMark(); render(); return; }
     if (act === 'meta') {
       var opts = Gm.metaOptions(App.run), opt = opts[+t.dataset.i];
-      if (opt) { Gm.applyMeta(App.meta, opt, App.run); App.run.metaDone = true; App.run.metaText = opt.text; render(); }
+      if (opt) { Gm.applyMeta(App.meta, opt, App.run); App.run.metaDone = true; App.run.metaText = opt.text; if (PROF()) { var pe = PROF().onPathEnd(App.meta, App.run); profAfter({ ups: pe.ups, titles: pe.titles, xp: App.run.result === 'win' ? PROF().XP.pathWin : 0 }, 'Pfad abgeschlossen'); PROF().checkTitles(App.meta, {}).forEach(function (t) { profToast('<small>Erfolg freigeschaltet</small><b>' + esc(t.name) + '</b><span>' + esc(t.desc) + '</span>', 'title'); }); } render(); return; }
       return;
     }
     if (act === 'endmenu') { App.run = null; App.combat = null; App.screen = 'menu'; render(); return; }
@@ -2106,6 +2353,7 @@
       App.combat = null;
       if (won) { Gm.winFight(App.run); App.screen = 'reward'; }
       else { Gm.loseFight(App.run); App.screen = 'pathend'; }
+      if (PROF()) profAfter(PROF().onFight(App.meta, App.run, { won: won, enemy: c.enc, hp: st.p.hp }), won ? 'Sieg' : 'Niederlage');
       render(); return;
     }
     if (c.busy) return;

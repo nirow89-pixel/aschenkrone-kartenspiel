@@ -404,6 +404,68 @@ ok(bad === 0, '400 Zufallskämpfe ohne NaN/Timeout (bad=' + bad + ')');
   ok(stTr.atk === C.reisender.atk + 2 + 1 && stTr.def === C.reisender.def + 2 + 1 && E.hasKw(tr, 'durchbruch', stS.p, stS), 'Set-Bonus (+1/+1 & Durchbruch) wirkt auf Träger');
 })();
 
+
+/* ---------- BP-12: Heldenprofil ---------- */
+(function () {
+  require('../js/profile.js');
+  var Gm = global.AKGAME, P = global.AKPROFILE;
+  var meta = Gm.newMeta();
+  var p = P.ensure(meta);
+  ok(p.level === 1 && p.xp === 0 && P.FACS.every(function (f) { return p.rep[f] === 0; }), 'Profil: Standardwerte für altes Meta');
+  var old = { cards: [], gold: 0 }; P.ensure(old); ok(old.profile && old.profile.level === 1, 'Profil: Migration ohne profile-Feld');
+
+  var run = Gm.newRun('nebelwanderer', 'Test', meta, 5);
+  P.onRunStart(meta, run);
+  ok(p.titles.indexOf('wanderer') >= 0 && p.activeTitle === 'wanderer', 'Profil: Titel Wanderer beim Start');
+
+  var res = P.onFight(meta, run, { won: true, enemy: D.ENEMIES.taschendiebin, hp: 25 });
+  ok(p.xp === 20 && res.xp === 20, 'Profil: 20 EP für Sieg');
+  ok(p.rep.gasse === -1, 'Profil: Sieg gegen Fraktion senkt deren Ruf');
+  ok(p.titles.indexOf('ungebrochen') >= 0, 'Profil: Ungebrochen bei Sieg mit ≥25 Leben');
+  P.onFight(meta, run, { won: true, enemy: D.ENEMIES.morhild, hp: 10 });
+  ok(p.level === 2 && p.pending.length >= 1 && p.pending[0].offer.length === 3, 'Profil: Boss 60 EP → Stufe 2 mit 3 Vorteilen');
+  ok(p.titles.indexOf('kryptenbrecher') >= 0, 'Profil: Kryptenbrecher nach Morhild');
+  var pick = p.pending[0].offer[0];
+  ok(P.choosePerk(meta, pick).ok && p.pending.length === 0 && p.perks[pick] === 1, 'Profil: Vorteilswahl wird übernommen');
+  ok(!P.choosePerk(meta, pick).ok, 'Profil: keine Wahl ohne offenen Aufstieg');
+  var xpBeforeLoss = p.xp; P.onFight(meta, run, { won: false, enemy: D.ENEMIES.russwolf, hp: 0 });
+  ok(p.stats.lost === 1 && (p.xp === xpBeforeLoss + 5 || p.level > 2), 'Profil: 5 EP bei Niederlage');
+
+  var repBefore = p.rep.krone;
+  P.onEvent(meta, run, 'wolf_am_pfad', 'krone');
+  ok(p.rep.krone === repBefore + 1, 'Profil: Ereigniswahl ändert Ruf');
+  P.onEvent(meta, run, 'wolf_am_pfad', 'allein');
+  ok(p.rep.gasse === 0 && p.rep.krone === repBefore, 'Profil: eigene Rechnung +Gasse −Vael');
+
+  // Preise: Ruf & Vorteile
+  p.rep.gasse = 2;
+  ok(Gm.buyPrice(run, 'maera', 'wein') === Math.max(1, Math.round(Gm.price('wein') * 0.9)), 'Profil: Ruf +2 → 10 % Rabatt bei Maera');
+  p.rep.gasse = 3; p.rep.nebel = 0; p.rep.nekro = 0;
+  ok(P.priceFactor(meta, 'maera') === 0.8, 'Profil: Ruf +3 → 20 % Rabatt');
+  p.rep.gasse = -2;
+  ok(P.priceFactor(meta, 'maera') === 1.1, 'Profil: Ruf −2 → Preise +10 %');
+  p.rep.gasse = 0;
+  p.perks.feilschen = 1;
+  ok(Gm.buyPrice(run, 'maera', 'wein') === Gm.price('wein') - 1, 'Profil: Feilschen −1 Gold');
+  p.perks.schmied = 1;
+  var inst = run.deck[0];
+  ok(Gm.upCost(inst, run, 'branna') === (D.UPCOST[C[inst.id].rar] || 28) - 3, 'Profil: Schmiedekunde −3 Gold');
+  p.perks.weiter = 1;
+  ok(Gm.minDeck(run) === 19, 'Profil: Weiter Rucksack → Minimum 19');
+
+  // Startboni
+  p.perks.zaeh = 2; p.perks.wegzehrung = 1; p.perks.vorsorge = 1; p.activeTitle = 'kryptenbrecher';
+  var run2 = Gm.newRun('nebelwanderer', 'Test', meta, 6);
+  ok(run2.startHpBonus === 2, 'Profil: Zäh +2 Startleben-Bonus');
+  ok(run2.gold === D.START_GOLD + 3 + 2, 'Profil: Wegzehrung +3 und Kryptenbrecher +2 Startgold');
+  ok(run2.deck.length === run.deck.length + 1, 'Profil: Vorsorge +1 Startkarte');
+
+  // Stufengrenze
+  P.addXp(meta, 5000);
+  ok(p.level === P.MAX_LEVEL && p.xp === 0, 'Profil: Höchststufe 10');
+  ok(P.setTitle(meta, 'veteran') === (p.titles.indexOf('veteran') >= 0), 'Profil: nur erhaltene Titel aktivierbar');
+})();
+
 console.log('Regeltests:', pass, 'OK,', fail, 'FAIL');
 if (fail > 0) process.exit(1);
 console.log('ALLE REGELTESTS OK');

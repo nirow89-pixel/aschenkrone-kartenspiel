@@ -7,6 +7,10 @@
 
   Gm.newMeta = function () { return { cards: [], gold: 0, hp: 0, paths: 0, wins: 0, prefs: { speed: 'normal', tooltips: true } }; };
   function R(run) { return run.rand(); }
+  function PR() { return G.AKPROFILE || null; }
+  /* Aktives Meta für Profil-Boni (Preise, Deckmindestgröße); von der Oberfläche gesetzt. */
+  Gm.meta = null;
+  function profMeta(run) { return (run && run._meta) || Gm.meta || null; }
   function mk(run, id, lvl) { return { uid: 'c' + (run.uidn++), id: id, lvl: lvl || 0 }; }
   Gm.mkCard = mk;
 
@@ -21,13 +25,21 @@
       fights: [], eventsDone: {}, lastLoc: {}, metaDone: false, metaText: ''
     };
     run.rand = E.rng(run.seed);
+    run._meta = meta;
+    var P = PR();
+    if (P && meta) {
+      run.gold += P.startGoldBonus(meta);
+      run.startHpBonus = P.startHpBonus(meta);
+    }
     Object.keys(h.deck).forEach(function (id) { for (var i = 0; i < h.deck[id]; i++) run.deck.push(mk(run, id)); });
     (meta.cards || []).forEach(function (id) { if (C[id]) run.deck.push(mk(run, id)); });
+    if (P && meta) P.startCards(meta).forEach(function (id) { if (C[id]) run.deck.push(mk(run, id)); });
     run.shops.maera = Gm.makeShop(run, 'maera');
     run.shops.branna = Gm.makeShop(run, 'branna');
     return run;
   };
-  Gm.restore = function (run) { run.rand = E.rng((run.rs || 1) + (run.uidn || 1) * 7919); return run; };
+  Gm.restore = function (run, meta) { run.rand = E.rng((run.rs || 1) + (run.uidn || 1) * 7919); if (meta) run._meta = meta; return run; };
+  Gm.minDeck = function (run) { var P = PR(), m = profMeta(run); return (P && m) ? P.minDeck(m) : 20; };
 
   function weighted(run, ids, wfn) {
     var tot = 0; ids.forEach(function (id) { tot += wfn(id); });
@@ -60,6 +72,11 @@
   };
 
   Gm.price = function (id) { return D.PRICE[C[id].rar] || 9; };
+  /* Kaufpreis inkl. Ruf beim Händler und Vorteil „Feilschen“ */
+  Gm.buyPrice = function (run, shopId, id) {
+    var P = PR(), base = Gm.price(id);
+    return (P && profMeta(run)) ? P.adjustPrice(profMeta(run), shopId, base, 'buy') : base;
+  };
   Gm.sellPrice = function (inst) { return Math.max(1, Math.floor(Gm.price(inst.id) / 2)) + (inst.lvl ? 2 : 0); };
   Gm.shopLocked = function (run, shopId) {
     var s = D.SHOPS[shopId];
@@ -70,24 +87,28 @@
     if (run.upgrades != null) return run.upgrades;
     return run.deck.filter(function (c) { return !!c.lvl; }).length; // ältere Spielstände
   };
-  Gm.upCost = function (inst, run) { return (D.UPCOST[C[inst.id].rar] || 28) + Gm.upgradeCount(run) * D.UPSTEP; };
+  Gm.upCost = function (inst, run, shopId) {
+    var base = (D.UPCOST[C[inst.id].rar] || 28) + Gm.upgradeCount(run) * D.UPSTEP;
+    var P = PR();
+    return (P && profMeta(run)) ? P.adjustPrice(profMeta(run), shopId || 'branna', base, 'up') : base;
+  };
 
   Gm.buy = function (run, shopId, idx) {
     var arr = run.shops[shopId];
     var w = arr && arr[idx]; if (!w || w.sold) return { ok: false, why: 'Nicht mehr da.' };
     if (C[w.id].rar === 4 && run.deck.some(function (c) { return c.id === w.id; })) return { ok: false, why: 'Legendäre Karten sind auf 1 Kopie begrenzt.' };
-    var p = Gm.price(w.id); if (run.gold < p) return { ok: false, why: 'Zu wenig Gold.' };
+    var p = Gm.buyPrice(run, shopId, w.id); if (run.gold < p) return { ok: false, why: 'Zu wenig Gold.' };
     run.gold -= p; w.sold = true; run.deck.push(mk(run, w.id)); return { ok: true, price: p };
   };
 
   Gm.sell = function (run, uid) {
-    if (run.deck.length <= 20) return { ok: false, why: 'Mindestens 20 Karten müssen im Stapel bleiben.' };
+    if (run.deck.length <= Gm.minDeck(run)) return { ok: false, why: 'Mindestens ' + Gm.minDeck(run) + ' Karten müssen im Stapel bleiben.' };
     var i = run.deck.findIndex(function (c) { return c.uid === uid; }); if (i < 0) return { ok: false, why: 'Unbekannte Karte.' };
     var p = Gm.sellPrice(run.deck[i]); run.gold += p; run.deck.splice(i, 1); return { ok: true, price: p };
   };
 
   Gm.removeCard = function (run, uid) {
-    if (run.deck.length <= 20) return { ok: false, why: 'Mindestens 20 Karten müssen im Stapel bleiben.' };
+    if (run.deck.length <= Gm.minDeck(run)) return { ok: false, why: 'Mindestens ' + Gm.minDeck(run) + ' Karten müssen im Stapel bleiben.' };
     var i = run.deck.findIndex(function (c) { return c.uid === uid; }); if (i < 0) return { ok: false, why: 'Unbekannte Karte.' };
     run.deck.splice(i, 1); return { ok: true };
   };
@@ -98,7 +119,7 @@
     if (Gm.shopLocked(run, shopId)) return { ok: false, why: 'Diese Schmiede ist noch gesperrt.' };
     var c = run.deck.filter(function (x) { return x.uid === uid; })[0]; if (!c) return { ok: false, why: 'Unbekannte Karte.' };
     if (c.lvl) return { ok: false, why: 'Schon aufgewertet.' };
-    var p = Gm.upCost(c, run); if (run.gold < p) return { ok: false, why: 'Zu wenig Gold.' };
+    var p = Gm.upCost(c, run, shopId); if (run.gold < p) return { ok: false, why: 'Zu wenig Gold.' };
     var count = Gm.upgradeCount(run);
     run.gold -= p; c.lvl = 1; run.upgrades = count + 1; return { ok: true, price: p };
   };
