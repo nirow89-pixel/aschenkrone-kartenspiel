@@ -2,6 +2,7 @@
 (function (G) {
   'use strict';
   var D = G.AKDATA, C = D.CARDS, E = G.AKENGINE, Gm = G.AKGAME;
+  function FX() { return G.AKFX || null; }
 
   var App = {
     meta: null, run: null, screen: 'menu', ovl: null, combat: null,
@@ -106,6 +107,9 @@
     if (inst.lvl) cls += ' up';
     if (inst.verfall > 0) cls += ' vf-' + Math.min(4, inst.verfall);
     if (inst.sb) cls += ' sb-on';
+    var kwsPre = E.kwsOf(inst, side, st);
+    if (kwsPre.indexOf('unantastbar') >= 0) cls += ' kw-unant';
+    if (kwsPre.indexOf('bannfest') >= 0) cls += ' kw-bann';
     var taxed = opts.taxed;
     var artName = E.artOf(inst);
     var dispName = ((sz === 'xs' || sz === 'sm') && b.short) ? b.short : b.name;
@@ -122,7 +126,7 @@
     if (opts.count > 1) h += '<div class="cnt">×' + opts.count + '</div>';
     if (inst.verfall > 0) h += '<div class="vbadge" title="Verfall Stufe ' + inst.verfall + '">V' + inst.verfall + '</div>';
     if (inst.sb) h += '<div class="sbbadge" title="Seelenbann Stufe ' + inst.sb + '">SB ' + (inst.sb === 2 ? 'II' : 'I') + '</div>';
-    if (eqs.length) h += '<div class="eqbadge" title="' + esc(eqs.map(function (e) { return C[e.id].name; }).join(', ')) + '">⚔' + eqs.length + '</div>';
+    if (eqs.length && !opts.hideEqBadge) h += '<div class="eqbadge" title="' + esc(eqs.map(function (e) { return C[e.id].name; }).join(', ')) + '">⚔' + eqs.length + '</div>';
 
     h += '<div class="banner' + (dispName.length > 15 ? ' long' : '') + '"><span>' + esc(dispName) + '</span></div>';
 
@@ -567,8 +571,8 @@
     h += '<div class="hpbar"><div class="hpfill" style="width:' + pct + '%"></div><span>' + Math.max(0, s.hp) + ' / ' + s.maxHp + ' Leben</span></div>';
     h += '<div class="res-row">';
     h += '<span class="res" title="Asche zum Ausspielen"><b>Asche</b> ' + s.ash + '/' + s.maxAsh + ' ' + pips(s.ash, Math.max(s.maxAsh, 1), 'ashp') + '</span>';
-    h += '<span class="res" title="Wille (0–5): geistiger Widerstand gegen Verführung, Betörung, Wankelmut & Seelenbann"><b>Wille</b> ' + s.will + '/5 ' + pips(s.will, 5, 'willp') + '</span>';
-    h += '<span class="res' + (s.corr >= 3 ? ' warn' : '') + '" title="Korruption (0–6): ab 3 +1 Verfall; bei 6 −2 Leben & auf 4"><b>Korruption</b> ' + s.corr + '/6 ' + pips(s.corr, 6, 'corrp') + '</span>';
+    h += '<span class="res res-will" title="Wille (0–5): geistiger Widerstand gegen Verführung, Betörung, Wankelmut & Seelenbann"><b>Wille</b> ' + s.will + '/5 ' + pips(s.will, 5, 'willp') + '</span>';
+    h += '<span class="res res-corr' + (s.corr >= 3 ? ' warn' : '') + '" title="Korruption (0–6): ab 3 +1 Verfall; bei 6 −2 Leben & auf 4"><b>Korruption</b> ' + s.corr + '/6 ' + pips(s.corr, 6, 'corrp') + '</span>';
     if (s.debt) h += '<span class="tagt bad">Schuld ' + s.debt + '</span>';
     if (s.silence) h += '<span class="tagt">Stille ' + s.silence + '</span>';
     h += '</div></div>';
@@ -599,22 +603,83 @@
   function equipRackHtml(c, k) {
     var s = c.state[k];
     if (!s.equips || !s.equips.length) return '';
-    var h = '<div class="eqrack"><span class="eqrlbl">Ausrüstung:</span>';
-    s.equips.forEach(function (eq) {
+    // Nur freie (nicht angelegte) Ausrüstung in der Leiste zeigen; angelegte liegt unter ihren Trägern
+    var freeEqs = s.equips.filter(function (eq) { return !eq.bearer; });
+    if (!freeEqs.length) return '';
+    var h = '<div class="eqrack"><span class="eqrlbl">Freie Ausrüstung:</span>';
+    freeEqs.forEach(function (eq) {
       var b = C[eq.id], es = E.stat(eq);
-      var bearer = eq.bearer ? s.board.filter(function (u) { return u.uid === eq.bearer; })[0] : null;
       var sel = k === 'p' && c.eqSel === eq.uid;
-      h += '<button class="eqchip' + (sel ? ' on' : '') + (bearer ? ' attached' : ' free') + '" ' + (k === 'p' ? 'data-act="seleq" data-uid="' + eq.uid + '"' : '') + ' data-pv="' + eq.uid + '" title="' + esc(E.text(eq)) + '">';
-      h += '<img src="' + img(b.art) + '" alt=""><span><b>' + esc(b.short) + '</b> <i>' + (bearer ? 'an ' + C[bearer.id].short : 'frei · Ausr. ' + es.eqCost) + '</i></span></button>';
+      var dragAttr = (k === 'p' && c.phase === 'p' && !c.busy) ? ' draggable="true" data-drag="equip"' : '';
+      h += '<button class="eqchip' + (sel ? ' on' : '') + ' free" ' + (k === 'p' ? 'data-act="seleq" ' : '') + 'data-uid="' + eq.uid + '" data-pv="' + eq.uid + '"' + dragAttr + ' title="' + esc(b.name + ' — ' + E.text(eq)) + '">';
+      h += '<img src="' + img(b.art) + '" alt=""><span><b>' + esc(b.short) + '</b> <i>Ausr. ' + es.eqCost + ' · +' + es.eqAtk + '/+' + es.eqDef + '</i></span></button>';
     });
     return h + '</div>';
   }
 
+  function underEquipsHtml(c, k, unit, eqs) {
+    if (!eqs || !eqs.length) return '';
+    var h = '<div class="eq-under-wrap" data-count="' + eqs.length + '">';
+    eqs.forEach(function (eq, idx) {
+      var b = C[eq.id], es = E.stat(eq), artName = E.artOf(eq);
+      var isItem = ITEM_ART.test(artName);
+      var bonus = '+' + es.eqAtk + '/+' + es.eqDef;
+      h += '<div class="eq-under f-' + E.facOf(eq) + (c.eqSel === eq.uid ? ' sel' : '') + '" style="--ei:' + idx + '" data-act="eqinspect" data-uid="' + eq.uid + '" data-bearer="' + unit.uid + '" data-side="' + k + '" data-pv="' + eq.uid + '" title="' + esc(b.name + ' (' + bonus + ') — Klick für Großansicht') + '">';
+      h += '<div class="equ-art' + (isItem ? ' itemart' : '') + '">';
+      if (isItem) h += '<img class="bg" src="' + img(artName) + '" alt="">';
+      h += '<img src="' + img(artName) + '" alt="' + esc(b.short) + '"></div>';
+      h += '<div class="equ-lbl"><span>' + esc(b.short) + '</span><b>' + bonus + '</b></div>';
+      h += '</div>';
+    });
+    return h + '</div>';
+  }
+
+  function orderedBoard(c, k) {
+    var st = c.state, board = st[k].board.slice();
+    if (c.phase !== 'block' || !c.incoming || !c.incoming.length) return board;
+    // Block-Paare gegenüber ausrichten: zuerst geblockte Paare in gleicher Reihenfolge, dann ungeblockte Angreifer, dann Rest
+    var pairs = [];
+    c.incoming.forEach(function (aUid) { if (c.blocks && c.blocks[aUid]) pairs.push([aUid, c.blocks[aUid]]); });
+    var orderIds = [];
+    if (k === 'e') {
+      pairs.forEach(function (pr) { orderIds.push(pr[0]); });
+      c.incoming.forEach(function (aUid) { if (orderIds.indexOf(aUid) < 0) orderIds.push(aUid); });
+    } else {
+      pairs.forEach(function (pr) { orderIds.push(pr[1]); });
+    }
+    board.sort(function (a, b) {
+      var ia = orderIds.indexOf(a.uid), ib = orderIds.indexOf(b.uid);
+      if (ia >= 0 && ib >= 0) return ia - ib;
+      if (ia >= 0) return -1;
+      if (ib >= 0) return 1;
+      return 0;
+    });
+    return board;
+  }
+
+  function pairColorFor(c, k, uid) {
+    if (c.phase !== 'block' || !c.incoming || !c.blocks) return '';
+    var idx = 0;
+    for (var i = 0; i < c.incoming.length; i++) {
+      var aUid = c.incoming[i], bUid = c.blocks[aUid];
+      if (!bUid) continue;
+      if ((k === 'e' && aUid === uid) || (k === 'p' && bUid === uid)) {
+        return FX() ? FX().pairColor(idx) : '#e6a250';
+      }
+      idx++;
+    }
+    return '';
+  }
+
   function fieldHtml(c, k) {
     var st = c.state, s = st[k];
-    var h = '<div class="field ' + k + '">';
-    if (!s.board.length) h += '<span class="muted" style="font-size:12px;padding:6px">Keine Personen auf dem Feld</span>';
-    s.board.forEach(function (i) {
+    var list = orderedBoard(c, k);
+    var dropReady = (k === 'p' && c.phase === 'p' && c.sel && !c.tgtNeed) ? ' drop-ready' : '';
+    var h = '<div class="field ' + k + dropReady + '" data-field="' + k + '">';
+    if (!list.length) {
+      h += '<span class="field-empty">' + (k === 'p' && c.sel && !c.tgtNeed ? 'Hier klicken oder Karte ablegen zum Ausspielen' : 'Keine Personen auf dem Feld') + '</span>';
+    }
+    list.forEach(function (i) {
       var cls = '', tag = '';
       if (i.fresh) { cls += ' fresh'; tag = 'frisch'; }
       if (i.exhausted) cls += ' exh';
@@ -622,14 +687,31 @@
       if (i.charmed) tag = 'Betört';
       if (k === 'p' && c.press[i.uid]) { cls += ' atk-sel'; tag = 'greift an'; }
       if (k === 'p' && c.blkSel === i.uid) { cls += ' blk-sel'; tag = 'Blocker'; }
-      if (k === 'e' && c.phase === 'block' && c.incoming.indexOf(i.uid) >= 0) { cls += ' inc'; tag = 'greift an'; }
+      if (k === 'e' && (c.phase === 'block' || c.phase === 'e') && c.incoming && c.incoming.indexOf(i.uid) >= 0) { cls += ' inc'; tag = 'greift an'; }
       if (k === 'e' && c.blocks && c.blocks[i.uid]) {
         var bl = st.p.board.filter(function (x) { return x.uid === c.blocks[i.uid]; })[0];
         tag = 'geblockt: ' + (bl ? C[bl.id].short : '?');
       }
       if ((c.tgtNeed === 'own' && k === 'p') || (c.eqSel && k === 'p')) cls += ' tgt';
       if (c.tgtNeed === 'enemy' && k === 'e' && !E.hasKw(i, 'bannfest', s, st)) cls += ' tgt';
-      h += card(i, { size: 'sm', side: s, st: st, cls: cls, tag: tag, attrs: 'data-act="unit" data-side="' + k + '" data-uid="' + i.uid + '" data-pv="' + i.uid + '"' });
+      var pCol = pairColorFor(c, k, i.uid);
+      if (pCol) cls += ' paired';
+
+      var eqs = E.equipsOn(s, i.uid);
+      var dragAttr = '';
+      if (k === 'p' && !c.busy) {
+        if (c.phase === 'p' && E.canAttack(st, 'p', i)) dragAttr = ' draggable="true" data-drag="atk"';
+        else if (c.phase === 'block' && !i.exhausted) dragAttr = ' draggable="true" data-drag="blk"';
+      }
+      var styleAttr = pCol ? ' style="--pair-col:' + pCol + '"' : '';
+      var fanCls = (c.fanUid === i.uid) ? ' fanned' : '';
+      h += '<div class="unit-stack' + (eqs.length ? ' has-eq' : '') + fanCls + '"' + styleAttr + '>';
+      h += underEquipsHtml(c, k, i, eqs);
+      h += card(i, {
+        size: 'sm', side: s, st: st, cls: cls, tag: tag, hideEqBadge: eqs.length > 0,
+        attrs: 'data-act="unit" data-side="' + k + '" data-uid="' + i.uid + '" data-pv="' + i.uid + '"' + dragAttr + styleAttr
+      });
+      h += '</div>';
     });
     h += '</div>' + equipRackHtml(c, k);
     return h;
@@ -644,35 +726,66 @@
     return null;
   }
 
-  function sCombat() {
-    var c = App.combat, st = c.state;
-    var h = '<div class="combat"><div class="cb-main">';
-    h += phaseBar(c) + locBanner(c);
-    if (st.extraWin) h += '<div class="extrawin-bar">' + esc(st.extraWin.text) + '</div>';
-    h += hud(c, 'e');
-    // Gegner-Absicht oder Block-Banner
+  function promptBannerHtml(c) {
+    var st = c.state;
+    if (c.busy) {
+      return '<div class="prompt-banner enemy"><b>Gegnerzug</b> <span>' + esc(c.msg || 'Gegner handelt …') + '</span> <i class="pb-tip">(Klick zum Beschleunigen)</i></div>';
+    }
     if (c.phase === 'block') {
       var unb = c.incoming.filter(function (u) { return !c.blocks[u]; }).reduce(function (sum, u) {
         var a = st.e.board.filter(function (x) { return x.uid === u; })[0];
         return sum + (a ? E.stat(a, st.e, st).atk : 0);
       }, 0);
-      h += '<div class="intent blk"><b>Angriff</b> ' + c.incoming.length + ' Angreifer · Blocker wählen, dann Angreifer · Ungeblockt: ' + unb + ' Schaden</div>';
-    } else {
+      var txt = c.blkSel
+        ? 'Jetzt den gegnerischen Angreifer antippen oder darauf ziehen.'
+        : 'Blocker auf einen Angreifer ziehen oder Blocker → Angreifer antippen.';
+      return '<div class="prompt-banner block"><b>Blocken</b> <span>' + esc(txt) + '</span> <em class="pb-dmg">Ungeblockt: ' + unb + ' Schaden</em></div>';
+    }
+    if (c.tgtNeed) {
+      return '<div class="prompt-banner target"><b>Ziel wählen</b> <span>' + (c.tgtNeed === 'own' ? 'Eigene Person auf dem Feld antippen.' : 'Gegnerische Person auf dem Feld antippen.') + '</span> <button class="btn tiny" data-act="cancelsel">Abbrechen</button></div>';
+    }
+    if (c.eqSel) {
+      return '<div class="prompt-banner target"><b>Ausrüsten</b> <span>Eigene Person zum Anlegen/Umrüsten antippen.</span> <button class="btn tiny" data-act="cancelsel">Abbrechen</button></div>';
+    }
+    var pCount = Object.keys(c.press).length;
+    if (pCount) {
+      return '<div class="prompt-banner atk"><b>Angriff bereit</b> <span>' + pCount + ' Angreifer vorgemerkt — weitere wählen oder Angriff bestätigen.</span></div>';
+    }
+    if (c.msg) {
+      return '<div class="prompt-banner info"><span>' + esc(c.msg) + '</span></div>';
+    }
+    return '<div class="prompt-banner subtle"><span>Karten ziehen, doppelklicken oder aufs Feld tippen · Eigene Personen für Angriff antippen</span></div>';
+  }
+
+  function sCombat() {
+    var c = App.combat, st = c.state;
+    var h = '<div class="combat' + (c.busy ? ' is-busy' : '') + '"><div class="cb-main">';
+    h += phaseBar(c) + locBanner(c);
+    if (st.extraWin) h += '<div class="extrawin-bar">' + esc(st.extraWin.text) + '</div>';
+    h += hud(c, 'e');
+    // Gegner-Absicht (kompakt)
+    if (c.phase !== 'block') {
       var it = E.enemyIntent(st), parts = [];
       if (it.plays.length) parts.push('spielt evtl. ' + it.plays.join(', '));
       if (it.attackers) parts.push('droht mit ' + it.attackers + ' Angreifer(n) (Druck ' + it.power + ')');
       h += '<div class="intent"><b>Absicht</b> ' + (parts.length ? parts.join(' · ') : 'wartet ab') + '</div>';
     }
     h += fieldHtml(c, 'e');
-    h += '<div class="mid"><span class="msgline" id="msg">' + esc(c.msg || '') + '</span></div>';
+    h += '<div class="mid" id="mid">' + promptBannerHtml(c) + '</div>';
     h += fieldHtml(c, 'p') + hud(c, 'p');
 
     // Hand
     h += '<div class="hand" id="hand">';
     st.p.hand.forEach(function (i) {
       var chk = E.canPlay(st, 'p', i);
-      var cls = (c.sel === i.uid ? 'sel ' : '') + (chk.ok && c.phase === 'p' ? '' : 'dim');
-      h += card(i, { size: 'sm', cost: E.costOf(st, 'p', i), taxed: E.taxed(i.id, st.p.standing), cls: cls, attrs: 'data-act="hand" data-uid="' + i.uid + '" data-pv="' + i.uid + '"' });
+      var playable = chk.ok && c.phase === 'p' && !c.busy;
+      var cls = (c.sel === i.uid ? 'sel ' : '') + (playable ? 'playable' : 'dim');
+      var tip = playable ? 'Ziehen, Doppelklick oder Feld antippen zum Ausspielen' : (chk.why || (c.phase !== 'p' ? 'Nicht in deiner Hauptphase' : ''));
+      var dragAttr = playable ? ' draggable="true" data-drag="hand"' : '';
+      h += card(i, {
+        size: 'sm', cost: E.costOf(st, 'p', i), taxed: E.taxed(i.id, st.p.standing), cls: cls,
+        attrs: 'data-act="hand" data-uid="' + i.uid + '" data-pv="' + i.uid + '" data-reason="' + esc(tip) + '" title="' + esc(tip) + '"' + dragAttr
+      });
     });
     h += '</div>';
 
@@ -680,9 +793,11 @@
     h += '<div class="btn-row cb-acts">';
     if (c.phase === 'p') {
       var pCount = Object.keys(c.press).length;
-      h += '<button class="btn primary" data-act="playbtn"' + (!c.sel ? ' disabled' : '') + '>Karte spielen</button>';
-      h += '<button class="btn primary" data-act="attack"' + (!pCount ? ' disabled' : '') + '>Angreifen (' + pCount + ')</button>';
-      // Sonderaktionen für ausgewählte eigene Einheit (Sold, Verfall aufhalten, Seelenbann II)
+      if (c.sel && !c.tgtNeed) {
+        h += '<button class="btn" data-act="playbtn">Ausspielen</button>';
+      }
+      h += '<button class="btn primary' + (pCount ? ' atk-go' : '') + '" data-act="attack"' + (!pCount ? ' disabled' : '') + '>Angriff bestätigen (' + pCount + ')</button>';
+      // Sonderaktionen für ausgewählte eigene Einheit
       var selU = st.p.board.filter(function (u) { return u.uid === c.pvUid; })[0];
       if (selU && E.hasKw(selU, 'sold', st.p, st) && !selU.soldUsed && st.p.ash >= 1) {
         h += '<button class="btn" data-act="sold" data-uid="' + selU.uid + '">Sold (+2/+0 · 1 Asche)</button>';
@@ -700,14 +815,14 @@
     }
     h += '</div></div>';
 
-    // Rechte Spalte: Großansicht + Stehende Fraktionen + Log
+    // Rechte Spalte: Großansicht + Stehende Fraktionen + kompaktes Kampf-Log (sekundär)
     var pvObj = findCardByUid(st, c.pvUid || c.sel || (st.p.hand[0] && st.p.hand[0].uid) || (st.p.board[0] && st.p.board[0].uid));
     h += '<div class="cb-side"><div class="pv">';
     if (pvObj) h += card(pvObj.inst, { size: 'lg', side: pvObj.side, st: st, taxed: E.taxed(pvObj.inst.id, st.p.standing) });
     else h += '<div class="panel tight"><p class="muted">Karte berühren für Großansicht & Schlüsselwort-Erklärungen.</p></div>';
     h += '</div>';
     h += '<div class="panel tight standbox"><b>Stehend</b> ' + chips(st.p.standing) + (st.p.necroDeck ? '<div class="muted" style="margin-top:4px">Nekromanten-Deck (Grabsold aktiv)</div>' : '') + '</div>';
-    h += '<div class="log">' + st.log.slice(-14).map(function (l) { return '<div>' + esc(l) + '</div>'; }).join('') + '</div>';
+    h += '<details class="logbox" open><summary>Kampflog (' + st.log.length + ')</summary><div class="log">' + st.log.slice(-14).map(function (l) { return '<div>' + esc(l) + '</div>'; }).join('') + '</div></details>';
     h += '</div></div>';
 
     if (st.over) {
@@ -763,12 +878,27 @@
         inner += card({ uid: 'col_' + id, id: id, lvl: 0 }, { size: 'md' });
       });
       inner += '</div>';
+    } else if (o === 'inspect' && App.combat && App.ui.inspectUid) {
+      var foundI = findCardByUid(App.combat.state, App.ui.inspectUid);
+      if (foundI) {
+        inner += '<div class="inspect-wrap">' + card(foundI.inst, { size: 'lg', side: foundI.side, st: App.combat.state, taxed: E.taxed(foundI.inst.id, App.combat.state.p.standing) });
+        if (C[foundI.inst.id].type === 'ausruestung' && foundI.side === App.combat.state.p && App.combat.phase === 'p' && !App.combat.busy) {
+          inner += '<div class="btn-row" style="justify-content:center;margin-top:10px"><button class="btn primary" data-act="reequip" data-uid="' + foundI.inst.uid + '">Umrüsten (Ausr. ' + E.stat(foundI.inst).eqCost + ')</button></div>';
+        }
+        inner += '</div>';
+      }
     } else if (o === 'settings') {
       var sp = (App.meta.prefs && App.meta.prefs.speed) || 'normal';
+      var fxm = (App.meta.prefs && App.meta.prefs.fx) || 'full';
       inner += '<h2>Einstellungen</h2>';
       inner += '<div class="set-row"><span>Animationsgeschwindigkeit</span><div class="btn-row">';
       [['normal', 'Normal'], ['fast', 'Schnell'], ['off', 'Aus']].forEach(function (x) {
         inner += '<button class="btn small' + (sp === x[0] ? ' primary' : '') + '" data-act="setspeed" data-v="' + x[0] + '">' + x[1] + '</button>';
+      });
+      inner += '</div></div>';
+      inner += '<div class="set-row"><span>Kampf-Effekte</span><div class="btn-row">';
+      [['full', 'Voll'], ['reduced', 'Reduziert'], ['off', 'Aus']].forEach(function (x) {
+        inner += '<button class="btn small' + (fxm === x[0] ? ' primary' : '') + '" data-act="setfx" data-v="' + x[0] + '">' + x[1] + '</button>';
       });
       inner += '</div></div>';
       inner += '<div class="set-row"><span>Spielstand & Mitnahmen</span><button class="btn" data-act="wipe">Alles zurücksetzen</button></div>';
@@ -791,6 +921,9 @@
     else if (sc === 'pathend') html += sEnd();
     html += '</div>' + overlayHtml();
     el('app').innerHTML = html;
+    if (sc === 'combat' && App.combat && FX()) {
+      FX().drawArrows(App.combat, null);
+    }
     save();
   }
 
@@ -813,40 +946,147 @@
 
   function clearSel(c) { c.sel = null; c.eqSel = null; c.tgtNeed = null; }
 
+  function cardRectInCombat(uid) {
+    var root = document.querySelector('.combat');
+    var cel = root && root.querySelector('[data-uid="' + uid + '"]');
+    if (!root || !cel) return null;
+    var r = cel.getBoundingClientRect(), rr = root.getBoundingClientRect();
+    return { x: r.left - rr.left, y: r.top - rr.top, w: r.width, h: r.height, cx: r.left - rr.left + r.width / 2, cy: r.top - rr.top + r.height / 2 };
+  }
+
   function tryPlay(c, uid, tgtUid) {
-    var r = E.playCard(c.state, 'p', uid, tgtUid);
-    if (r.need && !tgtUid) { c.tgtNeed = r.need; c.msg = r.need === 'own' ? 'Eigene Person als Ziel antippen.' : 'Gegnerische Person als Ziel antippen.'; render(); return; }
+    var st = c.state;
+    var inst = st.p.hand.filter(function (x) { return x.uid === uid; })[0];
+    var fromRect = cardRectInCombat(uid);
+    var snap = FX() ? FX().snapshot(st) : null;
+    var r = E.playCard(st, 'p', uid, tgtUid);
+    if (r.need && !tgtUid) {
+      c.sel = uid; c.tgtNeed = r.need;
+      c.msg = r.need === 'own' ? 'Eigene Person als Ziel antippen.' : 'Gegnerische Person als Ziel antippen.';
+      render(); return;
+    }
     if (!r.ok) { c.msg = r.why; render(); return; }
-    clearSel(c); c.msg = ''; render();
+    var base = inst ? C[inst.id] : null;
+    clearSel(c); c.msg = '';
+    render();
+    if (FX() && snap) {
+      FX().diffAndPlay(snap, st, {
+        fromRect: fromRect, playedUid: uid,
+        spellElem: (base && base.type !== 'person' && base.type !== 'ausruestung') ? (base.elem || 'Kein') : null,
+        tgtUid: tgtUid
+      });
+    }
+  }
+
+  function aiPlayOneStep(st, k) {
+    var s = st[k];
+    var playable = s.hand.filter(function (i) { return E.canPlay(st, k, i).ok; })
+      .sort(function (a, b) { return E.costOf(st, k, b) - E.costOf(st, k, a); });
+    for (var j = 0; j < playable.length; j++) {
+      var pick = playable[j];
+      var b = C[pick.id], tgt = null, opp = st[E.opp(k)];
+      if (b.tgt === 'enemy') {
+        var valid = opp.board.filter(function (u) { return !E.hasKw(u, 'bannfest', opp, st); });
+        if (!valid.length) continue;
+        valid.sort(function (a, d) { return E.stat(d, opp, st).atk - E.stat(a, opp, st).atk; });
+        tgt = valid[0].uid;
+      } else if (b.tgt === 'own') {
+        if (!s.board.length) continue;
+        var ow = s.board.slice().sort(function (a, d) { return E.stat(d, s, st).atk - E.stat(a, s, st).atk; });
+        tgt = ow[0].uid;
+      }
+      var res = E.playCard(st, k, pick.uid, tgt);
+      if (res.ok) return { played: true, card: pick, base: b, tgt: tgt };
+    }
+    // Falls freie Ausrüstung da ist, anlegen
+    var freeEq = (s.equips || []).filter(function (q) { return !q.bearer && E.stat(q).eqCost <= s.ash; });
+    if (freeEq.length && s.board.length) {
+      var best = s.board.slice().sort(function (a, d) { return E.stat(d, s, st).atk - E.stat(a, s, st).atk; })[0];
+      if (E.equipTo(st, k, freeEq[0].uid, best.uid).ok) return { played: true, card: freeEq[0], base: C[freeEq[0].id], tgt: best.uid };
+    }
+    return { played: false };
   }
 
   function runEnemyTurn() {
     var c = App.combat, st = c.state;
     if (!c || st.over) return;
-    c.phase = 'e'; c.busy = true; clearSel(c); c.press = {};
+    c.phase = 'e'; c.busy = true; c.enemySkip = false; clearSel(c); c.press = {}; c.incoming = [];
+    var delay = function (base) { return c.enemySkip ? 0 : (FX() ? FX().stepMs(base) : animMs()); };
+
+    var step0 = FX() ? FX().snapshot(st) : null;
     E.startTurn(st, 'e');
+    c.msg = st.e.name + ' beginnt den Zug …';
+    render();
+    if (FX()) { FX().banner('Gegnerzug', st.e.name, 'enemy'); FX().diffAndPlay(step0, st); }
     if (st.over) { c.busy = false; render(); return; }
-    E.aiPlayAll(st, 'e');
-    if (st.over) { c.busy = false; render(); return; }
-    var atks = E.aiChooseAttackers(st, 'e', st.aggr);
-    if (atks.length && st.p.board.some(function (u) { return !u.exhausted; })) {
-      c.incoming = atks; c.blocks = {}; c.blkSel = null; c.phase = 'block'; c.busy = false;
-      c.msg = 'Gegner greift an! Eigene Blocker wählen oder „Nicht blocken“.';
-      render();
-      return;
+
+    var maxPlays = 8;
+    function nextPlay() {
+      if (!App.combat || App.combat !== c || st.over) { c.busy = false; render(); return; }
+      if (maxPlays-- <= 0) { doAttackStep(); return; }
+      var snap = FX() ? FX().snapshot(st) : null;
+      var acted = aiPlayOneStep(st, 'e');
+      if (acted.played) {
+        c.msg = st.e.name + ' spielt ' + acted.base.name + '.';
+        render();
+        if (FX() && snap) {
+          FX().diffAndPlay(snap, st, {
+            spellElem: (acted.base.type !== 'person' && acted.base.type !== 'ausruestung') ? (acted.base.elem || 'Kein') : null,
+            tgtUid: acted.tgt
+          });
+        }
+        if (st.over) { c.busy = false; render(); return; }
+        var d = delay(440);
+        if (d <= 0) nextPlay();
+        else c.enemyTimer = setTimeout(nextPlay, d);
+      } else {
+        doAttackStep();
+      }
     }
-    if (atks.length) E.resolveAttack(st, 'e', atks, {});
-    finishEnemyTurn();
+
+    function doAttackStep() {
+      if (!App.combat || App.combat !== c || st.over) { c.busy = false; render(); return; }
+      var atks = E.aiChooseAttackers(st, 'e', st.aggr);
+      if (atks.length && st.p.board.some(function (u) { return !u.exhausted; })) {
+        c.incoming = atks; c.blocks = {}; c.blkSel = null; c.phase = 'block'; c.busy = false;
+        c.msg = 'Gegner greift an!';
+        render();
+        if (FX()) FX().banner('Blocken!', atks.length + ' Angreifer', 'block');
+        return;
+      }
+      if (atks.length) {
+        c.incoming = atks;
+        c.msg = st.e.name + ' greift mit ' + atks.length + ' Person(en) an!';
+        render();
+        var d2 = delay(380);
+        var resolveNow = function () {
+          var snap = FX() ? FX().snapshot(st) : null;
+          E.resolveAttack(st, 'e', atks, {});
+          render();
+          if (FX() && snap) FX().diffAndPlay(snap, st);
+          var d3 = delay(320);
+          if (d3 <= 0) finishEnemyTurn(); else c.enemyTimer = setTimeout(finishEnemyTurn, d3);
+        };
+        if (d2 <= 0) resolveNow(); else c.enemyTimer = setTimeout(resolveNow, d2);
+        return;
+      }
+      finishEnemyTurn();
+    }
+
+    var d0 = delay(420);
+    if (d0 <= 0) nextPlay(); else c.enemyTimer = setTimeout(nextPlay, d0);
   }
 
   function finishEnemyTurn() {
     var c = App.combat, st = c.state;
     if (!c || st.over) { if (c) { c.busy = false; render(); } return; }
+    var snap = FX() ? FX().snapshot(st) : null;
     E.endTurn(st, 'e');
-    if (st.over) { c.busy = false; render(); return; }
+    if (st.over) { c.busy = false; render(); if (FX() && snap) FX().diffAndPlay(snap, st); return; }
     c.incoming = []; c.blocks = {}; c.blkSel = null; c.phase = 'p'; c.busy = false; c.msg = '';
     E.startTurn(st, 'p');
     render();
+    if (FX()) { FX().diffAndPlay(snap, st); FX().banner('Euer Zug', 'Runde ' + st.turn, 'player'); }
   }
 
   function blockedBy(c, bUid) {
@@ -857,8 +1097,19 @@
 
   /* ---------- Events ---------- */
   document.addEventListener('click', function (ev) {
+    // Klick während Gegnerzug beschleunigt sofort
+    if (App.combat && App.combat.busy && ev.target.closest('.combat')) {
+      App.combat.enemySkip = true;
+      return;
+    }
     var t = ev.target.closest('[data-act]');
-    if (!t) return;
+    if (!t) {
+      // Klick auf eigenes Feld mit ausgewählter Handkarte -> direkt ausspielen!
+      if (App.combat && App.combat.phase === 'p' && !App.combat.busy && App.combat.sel && !App.combat.tgtNeed && ev.target.closest('.field.p')) {
+        tryPlay(App.combat, App.combat.sel, null);
+      }
+      return;
+    }
     if (t.hasAttribute('disabled')) return;
     if (t.dataset.stop) return;
     var act = t.dataset.act;
@@ -868,6 +1119,7 @@
     if (act === 'rtab') { App.ui.rulesTab = t.dataset.t; render(); return; }
     if (act === 'cfilter') { App.ui.colFilter = t.dataset.f; render(); return; }
     if (act === 'setspeed') { App.meta.prefs.speed = t.dataset.v; render(); return; }
+    if (act === 'setfx') { App.meta.prefs.fx = t.dataset.v; render(); return; }
     if (act === 'wipe') { localStorage.removeItem(Gm.META_KEY); App.meta = Gm.newMeta(); App.run = null; App.combat = null; App.ovl = null; App.screen = 'menu'; render(); return; }
 
     if (act === 'nav') {
@@ -933,6 +1185,21 @@
     }
     if (c.busy) return;
 
+    if (act === 'cancelsel') { clearSel(c); c.msg = ''; render(); return; }
+    if (act === 'eqinspect') {
+      var eqU = t.dataset.uid, bU = t.dataset.bearer;
+      c.pvUid = eqU;
+      // Auf schmalen Bildschirmen zuerst auffächern, beim zweiten Klick (oder auf Desktop) Großansicht öffnen
+      if (window.innerWidth <= 720 && c.fanUid !== bU) {
+        c.fanUid = bU; render(); return;
+      }
+      App.ui.inspectUid = eqU; App.ovl = 'inspect'; render(); return;
+    }
+    if (act === 'reequip') {
+      App.ovl = null; c.eqSel = t.dataset.uid; c.sel = null; c.tgtNeed = null;
+      c.msg = 'Eigene Person zum Umrüsten antippen.'; render(); return;
+    }
+
     if (act === 'hand' && c.phase === 'p') {
       var uid = t.dataset.uid;
       c.pvUid = uid; c.eqSel = null;
@@ -940,7 +1207,13 @@
       c.sel = uid; c.tgtNeed = null;
       var inst = st.p.hand.filter(function (x) { return x.uid === uid; })[0];
       var chk = inst ? E.canPlay(st, 'p', inst) : { ok: false, why: '' };
-      c.msg = chk.ok ? 'Nochmal antippen oder „Karte spielen“.' : chk.why;
+      var base = inst ? C[inst.id] : null;
+      if (chk.ok && base && base.tgt) {
+        c.tgtNeed = base.tgt;
+        c.msg = base.tgt === 'own' ? 'Eigene Person als Ziel antippen.' : 'Gegnerische Person als Ziel antippen.';
+      } else {
+        c.msg = chk.ok ? 'Nochmal antippen, aufs Feld tippen oder ziehen zum Ausspielen.' : chk.why;
+      }
       render(); return;
     }
     if (act === 'playbtn' && c.phase === 'p' && c.sel) { tryPlay(c, c.sel, null); return; }
@@ -958,8 +1231,11 @@
       c.pvUid = uUid;
       if (c.phase === 'p') {
         if (c.eqSel && side === 'p') {
+          var snapEq = FX() ? FX().snapshot(st) : null;
           var req = E.equipTo(st, 'p', c.eqSel, uUid);
-          c.msg = req.ok ? '' : req.why; c.eqSel = null; render(); return;
+          c.msg = req.ok ? '' : req.why; c.eqSel = null; render();
+          if (req.ok && FX() && snapEq) FX().diffAndPlay(snapEq, st);
+          return;
         }
         if (c.tgtNeed) {
           if ((c.tgtNeed === 'own' && side === 'p') || (c.tgtNeed === 'enemy' && side === 'e')) {
@@ -1006,25 +1282,34 @@
 
     if (act === 'attack' && c.phase === 'p') {
       var list = Object.keys(c.press); if (!list.length) return;
+      var snapA = FX() ? FX().snapshot(st) : null;
       c.press = {}; clearSel(c);
       E.resolveAttack(st, 'p', list, E.aiChooseBlocks(st, 'e', list));
-      render(); return;
+      render();
+      if (FX() && snapA) { FX().banner('Angriff!', list.length + ' Angreifer', 'atk'); FX().diffAndPlay(snapA, st); }
+      return;
     }
-    if (act === 'sold' && c.phase === 'p') { var rsold = E.activateSold(st, 'p', t.dataset.uid); c.msg = rsold.ok ? '' : rsold.why; render(); return; }
-    if (act === 'holdv' && c.phase === 'p') { var rhv = E.holdVerfall(st, 'p', t.dataset.uid); c.msg = rhv.ok ? '' : rhv.why; render(); return; }
-    if (act === 'deepensb' && c.phase === 'p') { var rds = E.deepenSeelenbann(st, 'p', t.dataset.uid); c.msg = rds.ok ? '' : rds.why; render(); return; }
-    if (act === 'locact' && c.phase === 'p') { var rla = E.triggerLoc(st, 'p', c.pvUid); c.msg = rla.ok ? '' : rla.why; render(); return; }
+    if (act === 'sold' && c.phase === 'p') { var s1 = FX() && FX().snapshot(st); var rsold = E.activateSold(st, 'p', t.dataset.uid); c.msg = rsold.ok ? '' : rsold.why; render(); if (rsold.ok && s1) FX().diffAndPlay(s1, st); return; }
+    if (act === 'holdv' && c.phase === 'p') { var s2 = FX() && FX().snapshot(st); var rhv = E.holdVerfall(st, 'p', t.dataset.uid); c.msg = rhv.ok ? '' : rhv.why; render(); if (rhv.ok && s2) FX().diffAndPlay(s2, st); return; }
+    if (act === 'deepensb' && c.phase === 'p') { var s3 = FX() && FX().snapshot(st); var rds = E.deepenSeelenbann(st, 'p', t.dataset.uid); c.msg = rds.ok ? '' : rds.why; render(); if (rds.ok && s3) FX().diffAndPlay(s3, st); return; }
+    if (act === 'locact' && c.phase === 'p') { var s4 = FX() && FX().snapshot(st); var rla = E.triggerLoc(st, 'p', c.pvUid); c.msg = rla.ok ? '' : rla.why; render(); if (rla.ok && FX()) { FX().locFlash(); if (s4) FX().diffAndPlay(s4, st); } return; }
     if (act === 'endturn' && c.phase === 'p') {
+      var s5 = FX() && FX().snapshot(st);
       clearSel(c); c.press = {};
       E.endTurn(st, 'p');
-      if (st.over) { render(); return; }
-      c.busy = true; render();
-      setTimeout(runEnemyTurn, animMs());
+      if (st.over) { render(); if (s5) FX().diffAndPlay(s5, st); return; }
+      c.busy = true; render(); if (s5) FX().diffAndPlay(s5, st);
+      setTimeout(runEnemyTurn, FX() ? FX().stepMs(220) : animMs());
       return;
     }
     if (act === 'confirmblk' && c.phase === 'block') {
+      var snapB = FX() ? FX().snapshot(st) : null;
       E.resolveAttack(st, 'e', c.incoming, c.blocks);
-      finishEnemyTurn(); return;
+      render();
+      if (FX() && snapB) FX().diffAndPlay(snapB, st);
+      var bd = FX() ? FX().stepMs(360) : animMs();
+      if (bd <= 0) finishEnemyTurn(); else setTimeout(finishEnemyTurn, bd);
+      return;
     }
     if (act === 'clearblk' && c.phase === 'block') { c.blocks = {}; c.blkSel = null; c.msg = ''; render(); return; }
   });
@@ -1042,19 +1327,98 @@
         }
       }
     }
-    if (screenOf() === 'map') {
-      var mkEl = ev.target.closest('.mk[data-id]');
-      if (mkEl && mkEl.dataset.id !== App.ui.pin) {
-        App.ui.pin = mkEl.dataset.id;
-        var mObj = MARKS.filter(function (x) { return x.id === App.ui.pin; })[0];
-        var dBox = document.querySelector('.panel.detail');
-        if (mObj && dBox) {
-          dBox.innerHTML = detailHtml(mObj);
-          document.querySelectorAll('.mk.sel').forEach(function (x) { x.classList.remove('sel'); });
-          mkEl.classList.add('sel');
-        }
-      }
+    // Karten-Pins werden nur per Klick/Tap gewählt, nicht per Hover.
+  });
+
+
+  // Doppelklick auf Handkarte -> sofort ausspielen
+  document.addEventListener('dblclick', function (ev) {
+    var c = App.combat; if (!c || c.busy || c.phase !== 'p') return;
+    var hEl = ev.target.closest('[data-act="hand"]');
+    if (hEl) { tryPlay(c, hEl.dataset.uid, null); }
+  });
+
+  // Live-Zielwahl-Pfeil beim Schweben über gültige Ziele
+  document.addEventListener('mousemove', function (ev) {
+    var c = App.combat; if (!c || c.busy || !FX()) return;
+    if (!c.tgtNeed && !c.eqSel) return;
+    var root = document.querySelector('.combat'); if (!root) return;
+    var srcUid = c.tgtNeed ? c.sel : c.eqSel;
+    var srcEl = root.querySelector('[data-uid="' + srcUid + '"]');
+    if (!srcEl) return;
+    var rr = root.getBoundingClientRect(), sr = srcEl.getBoundingClientRect();
+    var from = { cx: sr.left - rr.left + sr.width / 2, cy: sr.top - rr.top + sr.height / 2 };
+    var to = { cx: ev.clientX - rr.left, cy: ev.clientY - rr.top };
+    FX().drawArrows(c, { from: from, to: to });
+  });
+
+  // Drag & Drop: Handkarte -> Feld/Ziel, Angreifer vorziehen, Blocker -> Angreifer, Ausrüstung -> Träger
+  var dragInfo = null;
+  document.addEventListener('dragstart', function (ev) {
+    var c = App.combat; if (!c || c.busy) { ev.preventDefault(); return; }
+    var elD = ev.target.closest('[data-drag]');
+    if (!elD) return;
+    dragInfo = { kind: elD.dataset.drag, uid: elD.dataset.uid };
+    elD.classList.add('dragging');
+    try { ev.dataTransfer.setData('text/plain', dragInfo.kind + ':' + dragInfo.uid); ev.dataTransfer.effectAllowed = 'move'; } catch (e) {}
+  });
+  document.addEventListener('dragend', function () {
+    document.querySelectorAll('.dragging,.drop-hi').forEach(function (x) { x.classList.remove('dragging', 'drop-hi'); });
+    dragInfo = null;
+  });
+  document.addEventListener('dragover', function (ev) {
+    if (!dragInfo || !App.combat) return;
+    var c = App.combat;
+    var ok = false;
+    if (dragInfo.kind === 'hand' && c.phase === 'p' && (ev.target.closest('.field.p') || ev.target.closest('[data-act="unit"]') || ev.target.closest('.mid'))) ok = true;
+    if (dragInfo.kind === 'atk' && c.phase === 'p' && (ev.target.closest('.mid') || ev.target.closest('.field.e'))) ok = true;
+    if (dragInfo.kind === 'blk' && c.phase === 'block' && ev.target.closest('.field.e [data-act="unit"]')) ok = true;
+    if (dragInfo.kind === 'equip' && c.phase === 'p' && ev.target.closest('.field.p [data-act="unit"]')) ok = true;
+    if (ok) { ev.preventDefault(); ev.dataTransfer.dropEffect = 'move'; }
+  });
+  document.addEventListener('drop', function (ev) {
+    if (!dragInfo || !App.combat) return;
+    var c = App.combat, st = c.state, d = dragInfo;
+    dragInfo = null;
+    document.querySelectorAll('.dragging,.drop-hi').forEach(function (x) { x.classList.remove('dragging', 'drop-hi'); });
+    if (d.kind === 'hand' && c.phase === 'p') {
+      ev.preventDefault();
+      var tgtUnit = ev.target.closest('[data-act="unit"]');
+      tryPlay(c, d.uid, tgtUnit ? tgtUnit.dataset.uid : null);
+      return;
     }
+    if (d.kind === 'atk' && c.phase === 'p' && (ev.target.closest('.mid') || ev.target.closest('.field.e'))) {
+      ev.preventDefault();
+      var u = st.p.board.filter(function (x) { return x.uid === d.uid; })[0];
+      if (u && E.canAttack(st, 'p', u)) { c.press[d.uid] = true; c.msg = ''; render(); }
+      return;
+    }
+    if (d.kind === 'blk' && c.phase === 'block') {
+      var attEl = ev.target.closest('.field.e [data-act="unit"]');
+      if (!attEl) return;
+      ev.preventDefault();
+      var aUid = attEl.dataset.uid;
+      if (c.incoming.indexOf(aUid) < 0) { c.msg = 'Diese Person greift nicht an.'; render(); return; }
+      var att = st.e.board.filter(function (x) { return x.uid === aUid; })[0];
+      var blk = st.p.board.filter(function (x) { return x.uid === d.uid; })[0];
+      if (!blk || !att || !E.canBlock(st, 'p', blk, att)) { c.msg = 'Kann diesen Angreifer nicht blocken (Schleier / Schweben).'; render(); return; }
+      var old = blockedBy(c, d.uid); if (old) delete c.blocks[old];
+      c.blocks[aUid] = d.uid; c.blkSel = null; c.msg = ''; render();
+      return;
+    }
+    if (d.kind === 'equip' && c.phase === 'p') {
+      var bEl = ev.target.closest('.field.p [data-act="unit"]');
+      if (!bEl) return;
+      ev.preventDefault();
+      var snapE = FX() ? FX().snapshot(st) : null;
+      var req = E.equipTo(st, 'p', d.uid, bEl.dataset.uid);
+      c.msg = req.ok ? '' : req.why; c.eqSel = null; render();
+      if (req.ok && FX() && snapE) FX().diffAndPlay(snapE, st);
+      return;
+    }
+  });
+  window.addEventListener('resize', function () {
+    if (App.combat && FX()) FX().drawArrows(App.combat, null);
   });
 
   document.addEventListener('keydown', function (ev) {
