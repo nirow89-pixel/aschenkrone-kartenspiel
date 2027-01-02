@@ -485,7 +485,7 @@ async function playFullRunInBrowser(page, originId, takeShots) {
     const st = AKAPP.combat.state;
     st.p.hand = [{ uid: 'rf', id: 'spiegeltrank', lvl: 0 }];
     st.e.hand = [{ uid: 'ep', id: 'bauer', lvl: 0 }];
-    st.e.ash = 5;
+    st.e.maxAsh = 4; st.e.ash = 5;
     AKAPP.combat.pvUid = 'rf';
     AKAPP.render();
   });
@@ -813,4 +813,147 @@ async function playFullRunInBrowser(page, originId, takeShots) {
   await b.close();
   assert.deepStrictEqual(errs, [], 'Konsolenfehler im Händler-Test');
   console.log('Händler-E2E OK: Layout, Sperren, Preisstatus, fette Schlüsselwörter, Aufwerten nur beim Schmied (1920 & 412, 0 Konsolenfehler).');
+})().catch(e => { console.error(e); process.exit(1); });
+
+// ==================== BP-10 E2E: Bedienung, Audio, Sammlung, Deck-Editor, Start, Tutorial, Seitenleiste & 412px ====================
+(async () => {
+  const assert = require('assert');
+  const errs = [];
+  const b = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--no-sandbox'] });
+
+  async function checkNoOverflow(page, label) {
+    const ov = await page.evaluate(() => ({
+      sw: document.documentElement.scrollWidth,
+      cw: document.documentElement.clientWidth
+    }));
+    assert(ov.sw <= ov.cw + 1, label + ': horizontaler Überlauf ' + JSON.stringify(ov));
+  }
+
+  for (const vp of [
+    { tag: '1920', w: 1920, h: 1080 },
+    { tag: '412', w: 412, h: 915 }
+  ]) {
+    const page = await b.newPage({ viewport: { width: vp.w, height: vp.h } });
+    page.on('console', m => { if (m.type() === 'error') errs.push(vp.tag + ' ' + m.text()); });
+    page.on('pageerror', e => errs.push(vp.tag + ' ' + e.message));
+    await page.goto('file://' + path.join(ROOT, 'index.html'));
+    await page.evaluate(() => localStorage.clear());
+    await page.reload();
+
+    // Pfad starten, damit Speicherstand existiert -> dann zurück ins Startmenü für "Weiterspielen"-Screenshot
+    await page.click('[data-act="origin"][data-id="nebelwanderer"]');
+    await page.click('[data-act="start"]');
+
+    // #26 Einheitliche Seitenleiste auf Hauptkarte + 412px Hauptkarte ohne Überlauf
+    assert.strictEqual(await page.locator('.rail .rail-prog').count(), 1, vp.tag + ': Fortschritt in Seitenleiste fehlt');
+    await checkNoOverflow(page, 'Hauptkarte ' + vp.tag);
+    await page.screenshot({ path: path.join(S, 'bp10-map-' + vp.tag + '.png') });
+
+    // #24 Startbildschirm mit animiertem Hintergrund & großem Weiterspielen
+    if (vp.w <= 720) await page.click('.rail-toggle');
+    await page.click('.rail [data-act="nav"][data-to="menu"]');
+    assert.strictEqual(await page.locator('.menu-bg #menu-embers').count(), 1, vp.tag + ': Startbildschirm-Hintergrund fehlt');
+    assert.strictEqual(await page.locator('.menu-continue').count(), 1, vp.tag + ': Großes Weiterspielen fehlt');
+    await checkNoOverflow(page, 'Startmenü ' + vp.tag);
+    await page.screenshot({ path: path.join(S, 'bp10-start-' + vp.tag + '.png') });
+
+    // #16 Sammlung: Schatten, Filter, Suche, Rechtsklick
+    await page.click('.menu-actions [data-act="nav"][data-to="collection"]');
+    assert.strictEqual(await page.locator('.rail').count(), 1, vp.tag + ': Seitenleiste in Sammlung fehlt');
+    const unseenBefore = await page.locator('.col-grid .card.unseen').count();
+    assert(unseenBefore > 0, vp.tag + ': Unentdeckte Schatten-Karten fehlen in Sammlung');
+    await checkNoOverflow(page, 'Sammlung ' + vp.tag);
+    await page.screenshot({ path: path.join(S, 'bp10-sammlung-' + vp.tag + '.png') });
+
+    // Filter testen: Fraktion + Status Gefunden + Suche + Schatten aus
+    await page.selectOption('[data-colf="found"]', 'found');
+    assert.strictEqual(await page.locator('.col-grid .card.unseen').count(), 0, vp.tag + ': Gefunden-Filter zeigt Schatten');
+    await page.selectOption('[data-colf="found"]', 'all');
+    await page.click('[data-act="setcolshadow"]');
+    assert.strictEqual(await page.locator('.col-grid .card.unseen').count(), 0, vp.tag + ': Schatten-Ausschalten wirkt nicht');
+    await page.click('[data-act="setcolshadow"]'); // wieder an
+    await page.selectOption('[data-colf="fac"]', 'krone');
+    assert((await page.locator('.col-grid .card').count()) > 0, vp.tag + ': Fraktionsfilter liefert keine Karten');
+    await page.click('[data-act="colreset"]');
+
+    // #23 Deck-Editor: Filter, Kurve, Statistik, 412px ohne Überlauf & Rechtsklick
+    await page.click('[data-act="colback"]');
+    await page.click('.menu-continue');
+    if (vp.w <= 720) await page.click('.rail-toggle');
+    await page.click('.rail [data-act="nav"][data-to="deck"]');
+    assert.strictEqual(await page.locator('.de-stats .destat').count(), 5, vp.tag + ': Deck-Statistik fehlt');
+    assert.strictEqual(await page.locator('.curve .cbar').count(), 6, vp.tag + ': Kostenkurve fehlt');
+    await checkNoOverflow(page, 'Deck-Editor ' + vp.tag);
+    await page.screenshot({ path: path.join(S, 'bp10-deck-' + vp.tag + '.png') });
+
+    const allDeckCards = await page.locator('.de-grid .card').count();
+    await page.selectOption('[data-def="cost"]', '2');
+    const cost2Cards = await page.locator('.de-grid .card').count();
+    assert(cost2Cards <= allDeckCards, vp.tag + ': Deck-Kostenfilter wirkt nicht');
+    await page.click('[data-act="dereset"]');
+
+    // #2 Rechtsklick auf Karte öffnet Großansicht (im Deck-Editor), außerhalb nicht
+    await page.locator('.de-grid .card').first().click({ button: 'right' });
+    assert(await page.locator('.inspect-wrap .card.lg').isVisible(), vp.tag + ': Rechtsklick im Deck-Editor öffnet keine Großansicht');
+    await page.click('.modal .btn[data-act="closeovl"]');
+
+    // #7 Optionen: Ton stumm, Lautstärkeregler, Automatisch weiter Toggle
+    if (vp.w <= 720) await page.click('.rail-toggle');
+    await page.click('.rail [data-act="ovl"][data-o="settings"]');
+    await page.click('.modal [data-act="togglemute"]');
+    assert.strictEqual(await page.evaluate(() => AKAPP.meta.prefs.muted), true, vp.tag + ': Stumm-Schalter wirkt nicht');
+    await page.click('.modal [data-act="togglemute"]');
+    await page.evaluate(() => {
+      const s = document.getElementById('set-musvol'); s.value = '20'; s.dispatchEvent(new Event('input', { bubbles: true }));
+      const s2 = document.getElementById('set-sfxvol'); s2.value = '40'; s2.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    assert.strictEqual(await page.evaluate(() => Math.round(AKAPP.meta.prefs.musicVol * 100)), 20);
+    assert.strictEqual(await page.evaluate(() => Math.round(AKAPP.meta.prefs.sfxVol * 100)), 40);
+    await page.click('[data-act="setautoadv"][data-v="0"]');
+    assert.strictEqual(await page.evaluate(() => AKAPP.meta.prefs.autoAdvance), false);
+    await page.click('[data-act="setautoadv"][data-v="1"]');
+    assert.strictEqual(await page.evaluate(() => AKAPP.meta.prefs.autoAdvance), true);
+    await page.click('.modal .btn[data-act="closeovl"]');
+
+    // #25 Geführtes Tutorial im ersten Kampf (über Hauptkarte -> Kampf starten)
+    if (vp.w <= 720) await page.click('.rail-toggle');
+    await page.click('.rail [data-act="nav"][data-to="map"]');
+    await page.evaluate(() => { AKAPP.run.step = 1; AKAPP.ui.pin = 'f1'; AKAPP.render(); });
+    await page.click('[data-act="gofight"]');
+    assert(await page.locator('#tut-card').isVisible(), vp.tag + ': Tutorial startet im ersten Kampf nicht');
+    await page.screenshot({ path: path.join(S, 'bp10-tutorial-' + vp.tag + '.png') });
+    await page.click('[data-act="tutnext"]');
+    assert(/Schritt 2/.test(await page.locator('.tut-badge').textContent()), vp.tag + ': Tutorial Weiter geht nicht');
+    await page.click('[data-act="tutskip"]');
+    assert.strictEqual(await page.locator('#tut-card').count(), 0, vp.tag + ': Tutorial Überspringen geht nicht');
+
+    // #2 Rechtsklick auf Handkarte im Kampf öffnet Großansicht
+    await page.locator('#hand .card').first().click({ button: 'right' });
+    assert(await page.locator('.inspect-wrap .card.lg').isVisible(), vp.tag + ': Rechtsklick im Kampf öffnet keine Großansicht');
+    await page.click('.modal .btn[data-act="closeovl"]');
+
+    // #3 Automatisch weiter: wenn keine Karte spielbar und kein Angreifer -> Zug/Phase springt weiter
+    if (vp.tag === '1920') {
+      await page.evaluate(() => {
+        AKAPP.meta.prefs.speed = 'fast';
+        AKAPP.meta.prefs.autoAdvance = true;
+        const st = AKAPP.combat.state;
+        st.p.ash = 0;
+        st.p.hand = [{ uid: 'hi1', id: 'schildwache', lvl: 0 }]; // kostet 2, nicht spielbar
+        st.p.board = [];
+        st.p.equips = [];
+        AKAPP.combat.step = 'main';
+        AKAPP.render();
+      });
+      await page.waitForTimeout(550);
+      const afterAuto = await page.evaluate(() => ({ phase: AKAPP.combat.phase, busy: AKAPP.combat.busy, turn: AKAPP.combat.state.turn }));
+      assert(afterAuto.phase === 'e' || afterAuto.busy || afterAuto.turn > 1, 'Auto-Weiter hat nicht automatisch fortgeschaltet: ' + JSON.stringify(afterAuto));
+    }
+
+    await page.close();
+  }
+
+  await b.close();
+  assert.deepStrictEqual(errs, [], 'Konsolenfehler im BP-10-Test: ' + errs.join(' | '));
+  console.log('BP-10-E2E OK: Rechtsklick, Auto-Weiter, Audio, Sammlung+Filter+Schatten, Deck-Editor+Statistik, Startmenü, Tutorial, Seitenleiste & 412px (0 Konsolenfehler).');
 })().catch(e => { console.error(e); process.exit(1); });

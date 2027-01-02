@@ -3,12 +3,17 @@
   'use strict';
   var D = G.AKDATA, C = D.CARDS, E = G.AKENGINE, Gm = G.AKGAME;
   function FX() { return G.AKFX || null; }
+  function AUD() { return G.AKAUDIO || null; }
+  function TUT() { return G.AKTUT || null; }
 
   var App = {
     meta: null, run: null, screen: 'menu', ovl: null, combat: null,
     ui: {
       origin: 'nebelwanderer', region: 'unterorten', pin: null, shopId: 'maera',
-      sel: null, msg: '', deckFilter: 'all', deckSel: null, rulesTab: 'core', menuTab: 'main'
+      sel: null, msg: '', deckFilter: 'all', deckSel: null, rulesTab: 'core', menuTab: 'main',
+      prevScreen: 'menu', inspectCard: null, tutStep: null,
+      col: { fac: 'all', elem: 'all', type: 'all', cost: 'all', rar: 'all', found: 'all', q: '' },
+      de: { fac: 'all', type: 'all', cost: 'all', elem: 'all', kw: 'all' }
     }
   };
 
@@ -38,13 +43,43 @@
     } catch (e) {}
   }
 
+  function defaultPrefs() {
+    return { speed: 'normal', fx: 'full', tooltips: true, autoAdvance: true, colShadow: true, muted: false, sfxVol: 0.55, musicVol: 0.35, tutDone: false };
+  }
+  function markSeen(ids) {
+    if (!App.meta) return;
+    if (!Array.isArray(App.meta.seen)) App.meta.seen = [];
+    var arr = Array.isArray(ids) ? ids : [ids];
+    arr.forEach(function (id) {
+      if (id && C[id] && App.meta.seen.indexOf(id) < 0) App.meta.seen.push(id);
+    });
+  }
+  function isSeen(id) {
+    return !!(App.meta && Array.isArray(App.meta.seen) && App.meta.seen.indexOf(id) >= 0);
+  }
+  function ensureSeen() {
+    if (!App.meta) return;
+    if (!Array.isArray(App.meta.seen)) App.meta.seen = [];
+    if (App.meta.seen.length === 0) {
+      var h0 = D.HEROES[App.ui.origin] || D.HEROES.nebelwanderer;
+      if (h0 && h0.deck) markSeen(Object.keys(h0.deck));
+    }
+    if (App.meta.cards) markSeen(App.meta.cards);
+    if (App.run && App.run.deck) markSeen(App.run.deck.map(function (c) { return c.id; }));
+  }
+
   function load() {
     try {
       var raw = localStorage.getItem(Gm.META_KEY);
-      if (!raw) { App.meta = Gm.newMeta(); return; }
+      if (!raw) {
+        App.meta = Gm.newMeta();
+        App.meta.prefs = Object.assign(defaultPrefs(), App.meta.prefs || {});
+        ensureSeen();
+        return;
+      }
       var o = JSON.parse(raw);
       App.meta = Object.assign(Gm.newMeta(), o.meta || {});
-      App.meta.prefs = Object.assign({ speed: 'normal', tooltips: true }, App.meta.prefs || {});
+      App.meta.prefs = Object.assign(defaultPrefs(), App.meta.prefs || {});
       if (o.run) App.run = Gm.restore(o.run);
       if (o.combat && o.combat.state && App.run && D.ENEMIES[o.combat.encId]) {
         App.combat = {
@@ -54,7 +89,12 @@
           msg: 'Kampf aus Spielstand fortgesetzt.', pvUid: null, busy: false, locPick: false
         };
       }
-    } catch (e) { App.meta = Gm.newMeta(); }
+      ensureSeen();
+    } catch (e) {
+      App.meta = Gm.newMeta();
+      App.meta.prefs = Object.assign(defaultPrefs(), App.meta.prefs || {});
+      ensureSeen();
+    }
   }
 
   function animMs() {
@@ -63,6 +103,7 @@
   }
 
   function screenOf() {
+    if (App.screen === 'collection') return 'collection';
     if (App.screen === 'menu') return 'menu';
     if (!App.run) return 'menu';
     if (App.combat) return 'combat';
@@ -128,7 +169,8 @@
     var s = E.stat(inst, side, st), cost = opts.cost != null ? opts.cost : s.cost;
     var effFac = E.facOf(inst), f = fac(effFac);
     var sz = opts.size || 'md';
-    var cls = 'card ' + sz + ' f-' + effFac + (opts.cls ? ' ' + opts.cls : '');
+    var unseen = !!opts.unseen;
+    var cls = 'card ' + sz + ' f-' + effFac + (opts.cls ? ' ' + opts.cls : '') + (unseen ? ' unseen' : '');
     if (inst.lvl) cls += ' up';
     if (inst.verfall > 0) cls += ' vf-' + Math.min(4, inst.verfall);
     if (inst.sb) cls += ' sb-on';
@@ -137,11 +179,12 @@
     if (kwsPre.indexOf('bannfest') >= 0) cls += ' kw-bann';
     var taxed = opts.taxed;
     var artName = E.artOf(inst);
-    var dispName = ((sz === 'xs' || sz === 'sm') && b.short) ? b.short : b.name;
+    var dispName = unseen ? 'Unentdeckt' : (((sz === 'xs' || sz === 'sm') && b.short) ? b.short : b.name);
     var kws = E.kwsOf(inst, side, st);
     var eqs = side ? E.equipsOn(side, inst.uid) : [];
 
-    var h = '<div class="' + cls + '" ' + (opts.attrs || '') + '>';
+    var dataMeta = 'data-cid="' + esc(inst.id) + '" data-lvl="' + (inst.lvl || 0) + '"' + (unseen ? ' data-unseen="1"' : '');
+    var h = '<div class="' + cls + '" ' + dataMeta + ' ' + (opts.attrs || '') + '>';
     h += '<div class="cf">' + ORN4;
     if (ITEM_ART.test(artName)) h += '<div class="art itemart"><img class="bg" src="' + img(artName) + '" alt=""><img src="' + img(artName) + '" alt="' + esc(b.name) + '"></div>';
     else h += '<div class="art"><img src="' + img(artName) + '" alt="' + esc(b.name) + '"></div>';
@@ -172,7 +215,7 @@
           }).join(' ');
         }
       }
-      h += '<div class="txt"><span class="txt-inner">' + bodyHtml + '</span></div>';
+      h += '<div class="txt"><span class="txt-inner">' + (unseen ? '<span class="muted">Noch nicht im Spiel begegnet.</span>' : bodyHtml) + '</span></div>';
       if (sz === 'lg' && b.flavor) h += '<div class="flav">' + esc(b.flavor) + '</div>';
       if (sz === 'lg' && b.eqSet && D.EQ_SETS && D.EQ_SETS[b.eqSet]) {
         h += '<div class="eqset-line"><b>' + esc(D.EQ_SETS[b.eqSet].name) + ':</b> ' + esc(D.EQ_SETS[b.eqSet].text) + '</div>';
@@ -219,11 +262,14 @@
     map: '<svg viewBox="0 0 24 24"><path d="M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2z"/><path d="M9 4v14M15 6v14"/></svg>',
     shop: '<svg viewBox="0 0 24 24"><path d="M4 9l1.5-5h13L20 9"/><path d="M4 9c0 1.7 1.3 3 3 3s3-1.3 3-3c0 1.7 1.3 3 3 3s3-1.3 3-3c0 1.7 1.3 3 3 3s3-1.3 3-3"/><path d="M6 12v8h12v-8"/></svg>',
     deck: '<svg viewBox="0 0 24 24"><rect x="7" y="4" width="11" height="15" rx="1"/><path d="M4 7v13h11"/></svg>',
+    collection: '<svg viewBox="0 0 24 24"><rect x="3" y="4" width="7" height="7" rx="1"/><rect x="14" y="4" width="7" height="7" rx="1"/><rect x="3" y="13" width="7" height="7" rx="1"/><rect x="14" y="13" width="7" height="7" rx="1"/></svg>',
     rules: '<svg viewBox="0 0 24 24"><path d="M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3z"/><path d="M9 8h7M9 12h7"/></svg>',
     settings: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/></svg>',
     menu: '<svg viewBox="0 0 24 24"><path d="M4 11l8-7 8 7"/><path d="M6 10v10h12V10"/></svg>',
     full: '<svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>',
     unfull: '<svg viewBox="0 0 24 24"><path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/></svg>',
+    soundOn: '<svg viewBox="0 0 24 24"><path d="M11 5L6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12"/></svg>',
+    soundOff: '<svg viewBox="0 0 24 24"><path d="M11 5L6 9H3v6h3l5 4z"/><path d="M22 9l-6 6M16 9l6 6"/></svg>',
     more: '<svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg>'
   };
   function fsSupported() { var d = document.documentElement; return !!(d.requestFullscreen || d.webkitRequestFullscreen); }
@@ -243,15 +289,22 @@
   function topbar(sc) {
     var r = App.run, h = hero();
     var inC = sc === 'combat', done = !!(r && (r.result || r.reward));
+    var totalSteps = D.STEPS ? D.STEPS.length : 10;
+    var progPct = r ? Math.min(100, Math.round((r.step / totalSteps) * 100)) : 0;
+    var curHp = (inC && App.combat && App.combat.state) ? App.combat.state.p.hp : (r ? r.hp : 0);
     var who = r
-      ? '<img src="' + img(h.art) + '" alt=""><div class="rwho-t"><div class="n">' + esc(r.name) + '</div><div class="m">' + h.name + '</div><div class="m">Leben ' + r.hp + ' · ' + r.gold + ' Gold</div><div class="m">Stapel ' + r.deck.length + '</div></div>'
+      ? '<img src="' + img(h.art) + '" alt=""><div class="rwho-t"><div class="n">' + esc(r.name) + '</div><div class="m">' + h.name + '</div><div class="m rstat">♥ ' + curHp + ' · ' + r.gold + ' Gold</div><div class="m rstat">Stapel ' + r.deck.length + ' · Pfad ' + Math.min(r.step + 1, totalSteps) + '/' + totalSteps + '</div><div class="rail-prog" title="Kampagnen-Fortschritt: ' + progPct + '%"><i style="width:' + progPct + '%"></i></div></div>'
       : '<img src="' + img('logo') + '" alt=""><div class="rwho-t"><div class="n">Aschenkrone</div><div class="m">Sammelkartenspiel</div></div>';
+    var railStats = (!inC && r)
+      ? '<div class="rail-stats" title="Leben, Gold, Deckgröße & Fortschritt"><span>♥ ' + curHp + '</span><span>' + r.gold + 'G</span><span>' + r.deck.length + 'K</span><span>' + Math.min(r.step + 1, totalSteps) + '/' + totalSteps + '</span></div>'
+      : '';
     var items = [];
     if (r) {
       items.push(['nav', 'map', 'Hauptkarte', sc === 'map', inC || done]);
       items.push(['nav', 'shop', 'Händler', sc === 'shop', inC || done]);
       items.push(['nav', 'deck', 'Deck-Editor', sc === 'deck', inC || done]);
     }
+    items.push(['nav', 'collection', 'Sammlung', sc === 'collection', inC]);
     items.push(['ovl', 'rules', 'Regeln', false, false]);
     items.push(['ovl', 'settings', 'Optionen', false, false]);
     items.push(['nav', 'menu', 'Startmenü', sc === 'menu', false]);
@@ -259,6 +312,8 @@
       var attrs = it[0] === 'nav' ? 'data-act="nav" data-to="' + it[1] + '"' : 'data-act="ovl" data-o="' + it[1] + '"';
       return '<button class="nav-btn rail-btn' + (it[3] ? ' on' : '') + '"' + (it[4] ? ' disabled' : '') + ' ' + attrs + ' title="' + it[2] + '">' + RAIL_ICONS[it[1]] + '<span class="rlbl">' + it[2] + '</span></button>';
     }).join('');
+    var muted = !!(App.meta && App.meta.prefs && App.meta.prefs.muted);
+    var muteBtn = '<button class="nav-btn rail-btn' + (muted ? ' muted-on' : '') + '" data-act="togglemute" title="' + (muted ? 'Ton einschalten' : 'Ton stumm') + '" aria-label="Ton">' + (muted ? RAIL_ICONS.soundOff : RAIL_ICONS.soundOn) + '<span class="rlbl">' + (muted ? 'Ton aus' : 'Ton an') + '</span></button>';
     var phases = '';
     if (inC && App.combat) {
       var c = App.combat;
@@ -270,32 +325,37 @@
     }
     return '<aside class="rail' + (App.ui.railOpen ? ' open' : '') + (inC ? ' in-combat' : '') + '">' +
       '<button class="rail-toggle" data-act="railtoggle" title="Menü" aria-label="Menü">' + RAIL_ICONS.more + '</button>' +
-      '<div class="rail-in"><div class="rail-who travel-who">' + who + '</div>' +
-      '<nav class="travel-nav rail-nav">' + nav + fsBtn('nav-btn rail-btn') + '</nav>' + phases +
+      '<div class="rail-in"><div class="rail-who travel-who">' + who + '</div>' + railStats +
+      '<nav class="travel-nav rail-nav">' + nav + muteBtn + fsBtn('nav-btn rail-btn') + '</nav>' + phases +
       '<div class="rail-mark">Aschenkrone</div></div></aside>';
   }
 
   /* ---------- Startmenü ---------- */
   function sMenu() {
     var m = App.meta, hasSave = !!App.run, inCombat = !!(App.combat && App.combat.state && !App.combat.state.over);
-    var h = '<div class="menu-wrap">';
+    var poolCount = Object.keys(C).filter(function (id) { return C[id].pool; }).length;
+    var h = '<div class="menu-stage"><div class="menu-bg" aria-hidden="true"><div class="menu-bg-art" style="background-image:url(\'' + img('loc_nebelpfad') + '\')"></div><div class="menu-fog f1"></div><div class="menu-fog f2"></div><canvas id="menu-embers" class="menu-embers"></canvas></div>';
+    h += '<div class="menu-wrap">';
     h += '<div class="menu-hero"><img class="menu-logo" src="' + img('logo') + '" alt=""><h1>Aschenkrone · Kartenspiel</h1>';
     h += '<p class="muted">Einzelspieler-Kartenspiel · 7 Hauptfraktionen · Ortswirkungen, Verfall & Ausrüstung</p></div>';
 
-    // Hauptaktionen
-    h += '<div class="menu-actions">';
+    // Großes Weiterspielen + Hauptaktionen
+    h += '<div class="menu-cta">';
     if (hasSave) {
-      var stepTxt = inCombat ? 'Mitten im Kampf gegen ' + App.combat.enc.name : ('Pfad-Schritt ' + (App.run.step + 1) + ' von ' + D.STEPS.length + ' · ' + App.run.gold + ' Gold');
-      h += '<button class="btn primary big" data-act="continue">' + (inCombat ? 'Kampf fortsetzen' : 'Pfad fortsetzen') + '<small>' + esc(App.run.name + ' · ' + stepTxt) + '</small></button>';
+      var rh = D.HEROES[App.run.heroId] || D.HEROES.nebelwanderer;
+      var stepTxt = inCombat ? ('Im Kampf gegen ' + App.combat.enc.name) : ('Pfad ' + (App.run.step + 1) + '/' + D.STEPS.length + ' · ' + App.run.gold + ' Gold · ♥ ' + App.run.hp);
+      h += '<button class="btn primary menu-continue" data-act="continue"><img src="' + img(rh.art) + '" alt=""><span class="mc-t"><b>Weiterspielen</b><small>' + esc(App.run.name + ' · ' + stepTxt) + '</small></span></button>';
     }
-    h += '<button class="btn' + (hasSave ? '' : ' primary') + '" data-act="ovl" data-o="collection">Sammlung (' + Object.keys(C).filter(function (id) { return C[id].pool; }).length + ' Karten)</button>';
-    h += '<button class="btn" data-act="ovl" data-o="rules">Regeln & Mechaniken</button>';
-    h += '<button class="btn" data-act="ovl" data-o="settings">Einstellungen</button>';
+    h += '<div class="menu-actions">';
+    h += '<button class="btn' + (hasSave ? '' : ' primary') + '" data-act="newgame">Neues Spiel</button>';
+    h += '<button class="btn" data-act="nav" data-to="collection">Sammlung (' + poolCount + ' Karten)</button>';
+    h += '<button class="btn" data-act="ovl" data-o="settings">Optionen</button>';
+    h += '<button class="btn" data-act="ovl" data-o="rules">Regeln</button>';
     h += '<button class="btn" data-act="ovl" data-o="credits">Credits</button>';
-    h += '</div>';
+    h += '</div></div>';
 
     // Neuer Pfad: 4 Herkünfte
-    h += '<div class="panel"><h2>Neuer Pfad: Herkunft & Startdeck wählen</h2><div class="origins four">';
+    h += '<div class="panel menu-origins" id="menu-origins"><h2>Neuer Pfad: Herkunft & Startdeck wählen</h2><div class="origins four">';
     Object.keys(D.HEROES).forEach(function (id) {
       var o = D.HEROES[id], on = App.ui.origin === id;
       h += '<div class="origin' + (on ? ' on' : '') + '" data-act="origin" data-id="' + id + '">';
@@ -313,7 +373,7 @@
     h += '<div class="panel tight"><h2>Mitnahmen (bleiben nach jedem Pfad)</h2>';
     h += '<p>Karten: ' + ((m.cards && m.cards.length) ? m.cards.map(function (id) { return C[id] ? C[id].name : id; }).join(', ') : 'keine') + ' · Startgold +' + (m.gold || 0) + '</p>';
     h += '<p class="muted">Pfade gespielt: ' + (m.paths || 0) + ' · gewonnen: ' + (m.wins || 0) + '</p></div>';
-    h += '</div>';
+    h += '</div></div>';
     return h;
   }
 
@@ -551,35 +611,182 @@
     return out;
   }
 
+  /* ---------- Sammlung (eigene Seite mit Filtern, Suche & Schatten) ---------- */
+  function allElements() {
+    var seen = {}, out = [];
+    Object.keys(C).forEach(function (id) {
+      var el = C[id].elem;
+      if (el && !seen[el]) { seen[el] = true; out.push(el); }
+    });
+    return out.sort();
+  }
+
+  function sCollection() {
+    var f = App.ui.col || (App.ui.col = { fac: 'all', elem: 'all', type: 'all', cost: 'all', rar: 'all', found: 'all', q: '' });
+    var shadowOn = App.meta && App.meta.prefs ? App.meta.prefs.colShadow !== false : true;
+    var pool = Object.keys(C).filter(function (id) { return C[id].pool; });
+    var foundCount = pool.filter(function (id) { return isSeen(id); }).length;
+
+    var q = (f.q || '').trim().toLowerCase();
+    var list = pool.filter(function (id) {
+      var b = C[id];
+      var seen = isSeen(id);
+      if (f.fac !== 'all' && b.fac !== f.fac) return false;
+      if (f.elem !== 'all' && (b.elem || 'Kein') !== f.elem) return false;
+      if (f.type !== 'all') {
+        if (f.type === 'zeichen') { if (b.type !== 'zeichen' && b.type !== 'bann' && b.type !== 'fund') return false; }
+        else if (b.type !== f.type) return false;
+      }
+      if (f.cost !== 'all') {
+        if (f.cost === '6+') { if (b.cost < 6) return false; }
+        else if (b.cost !== +f.cost) return false;
+      }
+      if (f.rar !== 'all' && (b.rar || 1) !== +f.rar) return false;
+      if (f.found === 'found' && !seen) return false;
+      if (f.found === 'missing' && seen) return false;
+      if (q) {
+        if (!seen && shadowOn) return false;
+        var hay = (b.name + ' ' + (b.text || '') + ' ' + (b.kw || []).map(function (k) { return D.KEYWORDS[k] ? D.KEYWORDS[k].name : k; }).join(' ')).toLowerCase();
+        if (hay.indexOf(q) < 0) return false;
+      }
+      return true;
+    }).sort(function (a, b) { return C[a].cost - C[b].cost || C[a].name.localeCompare(C[b].name); });
+
+    var h = '<div class="h-row"><h1>Kartensammlung</h1><span class="sub">' + foundCount + ' / ' + pool.length + ' entdeckt · ' + list.length + ' angezeigt</span>';
+    h += '<div class="btn-row"><button class="btn small" data-act="setcolshadow" data-v="' + (shadowOn ? '0' : '1') + '">Schatten: ' + (shadowOn ? 'An' : 'Aus') + '</button>';
+    h += '<button class="btn small" data-act="colback">Zurück</button></div></div>';
+
+    h += '<div class="panel tight col-bar">';
+    h += '<input id="col-search" class="flt-search" type="search" placeholder="Karte, Text oder Schlüsselwort suchen …" value="' + esc(f.q || '') + '">';
+    h += '<div class="flt-selects">';
+    h += '<select class="flt-sel" data-colf="fac" aria-label="Fraktion"><option value="all">Alle Fraktionen</option>';
+    Object.keys(D.FACTIONS).forEach(function (k) { h += '<option value="' + k + '"' + (f.fac === k ? ' selected' : '') + '>' + esc(D.FACTIONS[k].name) + '</option>'; });
+    h += '</select>';
+    h += '<select class="flt-sel" data-colf="elem" aria-label="Element"><option value="all">Alle Elemente</option>';
+    allElements().forEach(function (el) { h += '<option value="' + esc(el) + '"' + (f.elem === el ? ' selected' : '') + '>' + esc(el) + '</option>'; });
+    h += '</select>';
+    h += '<select class="flt-sel" data-colf="type" aria-label="Typ"><option value="all">Alle Typen</option>';
+    [['person', 'Wesen'], ['ausruestung', 'Ausrüstung'], ['zeichen', 'Zeichen / Banne'], ['geruecht', 'Gerücht']].forEach(function (t) {
+      h += '<option value="' + t[0] + '"' + (f.type === t[0] ? ' selected' : '') + '>' + t[1] + '</option>';
+    });
+    h += '</select>';
+    h += '<select class="flt-sel" data-colf="cost" aria-label="Kosten"><option value="all">Alle Kosten</option>';
+    ['1', '2', '3', '4', '5', '6+'].forEach(function (co) { h += '<option value="' + co + '"' + (f.cost === co ? ' selected' : '') + '>' + co + ' Asche</option>'; });
+    h += '</select>';
+    h += '<select class="flt-sel" data-colf="rar" aria-label="Seltenheit"><option value="all">Alle Seltenheiten</option>';
+    [['1', 'Gewöhnlich (1)'], ['2', 'Ungewöhnlich (2)'], ['3', 'Selten (3)'], ['4', 'Legendär (4)']].forEach(function (ra) {
+      h += '<option value="' + ra[0] + '"' + (f.rar === ra[0] ? ' selected' : '') + '>' + ra[1] + '</option>';
+    });
+    h += '</select>';
+    h += '<select class="flt-sel" data-colf="found" aria-label="Status"><option value="all">Alle Karten</option>';
+    h += '<option value="found"' + (f.found === 'found' ? ' selected' : '') + '>Gefunden</option>';
+    h += '<option value="missing"' + (f.found === 'missing' ? ' selected' : '') + '>Unentdeckt</option>';
+    h += '</select>';
+    h += '<button class="btn small" data-act="colreset">Filter zurücksetzen</button>';
+    h += '</div></div>';
+
+    h += '<div class="panel col-wrap"><div class="col-grid">';
+    if (!list.length) {
+      h += '<p class="muted" style="grid-column:1/-1;text-align:center;padding:24px 0">Keine Karten passen zu diesen Filtern.</p>';
+    } else {
+      list.forEach(function (id) {
+        var unseen = shadowOn && !isSeen(id);
+        h += card({ uid: 'col_' + id, id: id, lvl: 0 }, { size: 'md', unseen: unseen, attrs: unseen ? '' : 'data-act="colinspect" data-cid="' + esc(id) + '"' });
+      });
+    }
+    h += '</div></div>';
+    return h;
+  }
+
   /* ---------- Deck-Editor zwischen Kämpfen ---------- */
   function sDeckEditor() {
     var r = App.run, stand = E.standing(r.deck, hero().facs);
-    var flt = App.ui.deckFilter || 'all';
+    var df = App.ui.de || (App.ui.de = { fac: 'all', type: App.ui.deckFilter || 'all', cost: 'all', elem: 'all', kw: 'all' });
+    df.type = App.ui.deckFilter || df.type || 'all';
     var h = '<div class="h-row"><h1>Deck-Editor</h1><span class="sub">' + r.deck.length + ' Karten (min. 20) · ' + r.gold + ' Gold · Stehend: ' + stand.map(function (f) { return fac(f).name; }).join(', ') + '</span></div>';
 
-    // Kostenkurve + Filter
-    var curve = [0, 0, 0, 0, 0, 0];
-    r.deck.forEach(function (c) { var k = Math.min(5, Math.max(0, E.stat(c).cost - 1)); curve[k]++; });
+    // Kostenkurve + Statistik berechnen
+    var curve = [0, 0, 0, 0, 0, 0], costSum = 0;
+    var typeCnt = { person: 0, ausruestung: 0, zeichen: 0, geruecht: 0 };
+    var facCnt = {}, deckKws = {};
+    r.deck.forEach(function (c) {
+      var co = E.stat(c).cost;
+      costSum += co;
+      var k = Math.min(5, Math.max(0, co - 1)); curve[k]++;
+      var b = C[c.id];
+      if (b.type === 'person') typeCnt.person++;
+      else if (b.type === 'ausruestung') typeCnt.ausruestung++;
+      else if (b.type === 'geruecht') typeCnt.geruecht++;
+      else typeCnt.zeichen++;
+      facCnt[b.fac] = (facCnt[b.fac] || 0) + 1;
+      (b.kw || []).forEach(function (kw) { deckKws[kw] = true; });
+    });
     var maxC = Math.max(1, Math.max.apply(null, curve));
+    var avgCost = r.deck.length ? (costSum / r.deck.length).toFixed(2).replace('.', ',') : '0,00';
+
     h += '<div class="panel tight de-top">';
     h += '<div class="de-filters">';
     [['all', 'Alle'], ['person', 'Wesen'], ['ausruestung', 'Ausrüstung'], ['zeichen', 'Zeichen/Banne'], ['geruecht', 'Gerüchte']].forEach(function (f) {
-      h += '<button class="btn' + (flt === f[0] ? ' primary' : '') + '" data-act="dfilter" data-f="' + f[0] + '">' + f[1] + '</button>';
+      h += '<button class="btn small' + (df.type === f[0] ? ' primary' : '') + '" data-act="dfilter" data-f="' + f[0] + '">' + f[1] + '</button>';
     });
-    h += '</div><div class="curve"><span class="muted">Kostenkurve:</span>';
+    h += '</div>';
+    h += '<div class="flt-selects de-selects">';
+    h += '<select class="flt-sel" data-def="fac" aria-label="Fraktion"><option value="all">Alle Fraktionen</option>';
+    Object.keys(facCnt).sort().forEach(function (fk) { h += '<option value="' + fk + '"' + (df.fac === fk ? ' selected' : '') + '>' + esc(fac(fk).name) + ' (' + facCnt[fk] + ')</option>'; });
+    h += '</select>';
+    h += '<select class="flt-sel" data-def="cost" aria-label="Kosten"><option value="all">Alle Kosten</option>';
+    ['1', '2', '3', '4', '5', '6+'].forEach(function (co) { h += '<option value="' + co + '"' + (df.cost === co ? ' selected' : '') + '>' + co + ' Asche</option>'; });
+    h += '</select>';
+    h += '<select class="flt-sel" data-def="elem" aria-label="Element"><option value="all">Alle Elemente</option>';
+    allElements().forEach(function (el) { h += '<option value="' + esc(el) + '"' + (df.elem === el ? ' selected' : '') + '>' + esc(el) + '</option>'; });
+    h += '</select>';
+    h += '<select class="flt-sel" data-def="kw" aria-label="Schlüsselwort"><option value="all">Alle Schlüsselwörter</option>';
+    Object.keys(deckKws).sort().forEach(function (kw) {
+      var lbl = D.KEYWORDS[kw] ? D.KEYWORDS[kw].name : kw;
+      h += '<option value="' + esc(kw) + '"' + (df.kw === kw ? ' selected' : '') + '>' + esc(lbl) + '</option>';
+    });
+    h += '</select>';
+    h += '<button class="btn small" data-act="dereset">Zurücksetzen</button>';
+    h += '</div>';
+
+    // Kostenkurve + Deck-Statistik
+    h += '<div class="de-metrics"><div class="curve"><span class="muted">Kostenkurve:</span>';
     curve.forEach(function (n, idx) {
       h += '<div class="cbar"><div class="cfill" style="height:' + Math.round(n * 34 / maxC) + 'px"></div><span>' + (idx === 5 ? '6+' : (idx + 1)) + '</span><i>' + n + '</i></div>';
     });
-    h += '</div></div>';
+    h += '</div>';
+    h += '<div class="de-stats">';
+    h += '<div class="destat"><span>Ø Kosten</span><b>' + avgCost + '</b></div>';
+    h += '<div class="destat"><span>Wesen</span><b>' + typeCnt.person + '</b></div>';
+    h += '<div class="destat"><span>Ausrüstung</span><b>' + typeCnt.ausruestung + '</b></div>';
+    h += '<div class="destat"><span>Zeichen/Banne</span><b>' + typeCnt.zeichen + '</b></div>';
+    h += '<div class="destat"><span>Gerüchte</span><b>' + typeCnt.geruecht + '</b></div>';
+    h += '<div class="de-facs">' + Object.keys(facCnt).sort(function (a, b) { return facCnt[b] - facCnt[a]; }).map(function (fk) {
+      var pct = Math.round(facCnt[fk] * 100 / Math.max(1, r.deck.length));
+      return '<span class="chip f-' + fk + (stand.indexOf(fk) >= 0 ? ' standing' : '') + '">' + esc(fac(fk).name) + ' ' + facCnt[fk] + ' (' + pct + '%)</span>';
+    }).join('') + '</div>';
+    h += '</div></div></div>';
 
     // Grid + Detail
     h += '<div class="de-layout"><div class="panel de-grid-wrap">' + '<div class="de-grid">';
     var grouped = groupDeck(r.deck).filter(function (g) {
-      if (flt === 'all') return true;
-      var t = C[g.inst.id].type;
-      if (flt === 'zeichen') return t === 'zeichen' || t === 'bann' || t === 'fund';
-      return t === flt;
+      var b = C[g.inst.id], co = E.stat(g.inst).cost;
+      if (df.type !== 'all') {
+        if (df.type === 'zeichen') { if (b.type !== 'zeichen' && b.type !== 'bann' && b.type !== 'fund') return false; }
+        else if (b.type !== df.type) return false;
+      }
+      if (df.fac !== 'all' && b.fac !== df.fac) return false;
+      if (df.elem !== 'all' && (b.elem || 'Kein') !== df.elem) return false;
+      if (df.cost !== 'all') {
+        if (df.cost === '6+') { if (co < 6) return false; }
+        else if (co !== +df.cost) return false;
+      }
+      if (df.kw !== 'all' && (!b.kw || b.kw.indexOf(df.kw) < 0)) return false;
+      return true;
     });
+    if (!grouped.length) {
+      h += '<p class="muted" style="grid-column:1/-1;text-align:center;padding:18px 0">Keine Deckkarten für diese Filter.</p>';
+    }
     grouped.forEach(function (g) {
       var sel = App.ui.deckSel && g.uids.indexOf(App.ui.deckSel) >= 0;
       h += card(g.inst, { size: 'sm', count: g.count, taxed: E.taxed(g.inst.id, stand), cls: sel ? 'sel' : '', attrs: 'data-act="desel" data-uid="' + g.inst.uid + '"' });
@@ -1179,14 +1386,16 @@
         inner += card({ uid: 'col_' + id, id: id, lvl: 0 }, { size: 'md' });
       });
       inner += '</div>';
-    } else if (o === 'inspect' && App.combat && App.ui.inspectUid) {
-      var foundI = findCardByUid(App.combat.state, App.ui.inspectUid);
+    } else if (o === 'inspect') {
+      var foundI = (App.combat && App.ui.inspectUid) ? findCardByUid(App.combat.state, App.ui.inspectUid) : null;
       if (foundI) {
         inner += '<div class="inspect-wrap">' + card(foundI.inst, { size: 'lg', side: foundI.side, st: App.combat.state, taxed: E.taxed(foundI.inst.id, App.combat.state.p.standing) });
         if (C[foundI.inst.id].type === 'ausruestung' && foundI.side === App.combat.state.p && App.combat.phase === 'p' && !App.combat.busy) {
           inner += '<div class="btn-row" style="justify-content:center;margin-top:10px"><button class="btn primary" data-act="reequip" data-uid="' + foundI.inst.uid + '">' + (foundI.inst.bearer ? 'Umrüsten' : 'Anlegen') + ' (Ausr. ' + E.stat(foundI.inst).eqCost + ')</button></div>';
         }
         inner += '</div>';
+      } else if (App.ui.inspectCard && C[App.ui.inspectCard.id]) {
+        inner += '<div class="inspect-wrap">' + card(App.ui.inspectCard, { size: 'lg' }) + '</div>';
       }
     } else if (o === 'ablage' && App.combat) {
       var ak = App.ui.ablageSide === 'e' ? 'e' : 'p', asd = App.combat.state[ak];
@@ -1196,9 +1405,26 @@
       asd.discard.slice().reverse().forEach(function (d) { inner += card(d, { size: 'md', side: asd, st: App.combat.state }); });
       inner += '</div>';
     } else if (o === 'settings') {
-      var sp = (App.meta.prefs && App.meta.prefs.speed) || 'normal';
-      var fxm = (App.meta.prefs && App.meta.prefs.fx) || 'full';
-      inner += '<h2>Einstellungen</h2>';
+      var pr = App.meta.prefs || {};
+      var sp = pr.speed || 'normal';
+      var fxm = pr.fx || 'full';
+      var autoOn = pr.autoAdvance !== false;
+      var shOn = pr.colShadow !== false;
+      var muted = !!pr.muted;
+      var musPct = Math.round((typeof pr.musicVol === 'number' ? pr.musicVol : 0.35) * 100);
+      var sfxPct = Math.round((typeof pr.sfxVol === 'number' ? pr.sfxVol : 0.55) * 100);
+      inner += '<h2>Optionen</h2>';
+      inner += '<div class="set-row"><span>Automatisch weiter (wenn keine Aktion möglich)</span><div class="btn-row">';
+      inner += '<button class="btn small' + (autoOn ? ' primary' : '') + '" data-act="setautoadv" data-v="1">An</button>';
+      inner += '<button class="btn small' + (!autoOn ? ' primary' : '') + '" data-act="setautoadv" data-v="0">Aus</button>';
+      inner += '</div></div>';
+      inner += '<div class="set-row"><span>Sammlung: Unentdeckte als Schatten</span><div class="btn-row">';
+      inner += '<button class="btn small' + (shOn ? ' primary' : '') + '" data-act="setcolshadow" data-v="1">An</button>';
+      inner += '<button class="btn small' + (!shOn ? ' primary' : '') + '" data-act="setcolshadow" data-v="0">Aus</button>';
+      inner += '</div></div>';
+      inner += '<div class="set-row"><span>Ton (Stummschaltung)</span><button class="btn small' + (muted ? ' primary' : '') + '" data-act="togglemute">' + (muted ? 'Stumm (An)' : 'Ton aktiv') + '</button></div>';
+      inner += '<div class="set-row"><span>Musik-Lautstärke (<b id="lbl-musvol">' + musPct + '%</b>)</span><input type="range" id="set-musvol" min="0" max="100" value="' + musPct + '"></div>';
+      inner += '<div class="set-row"><span>Effekt-Lautstärke (<b id="lbl-sfxvol">' + sfxPct + '%</b>)</span><input type="range" id="set-sfxvol" min="0" max="100" value="' + sfxPct + '"></div>';
       inner += '<div class="set-row"><span>Animationsgeschwindigkeit</span><div class="btn-row">';
       [['normal', 'Normal'], ['fast', 'Schnell'], ['off', 'Aus']].forEach(function (x) {
         inner += '<button class="btn small' + (sp === x[0] ? ' primary' : '') + '" data-act="setspeed" data-v="' + x[0] + '">' + x[1] + '</button>';
@@ -1209,8 +1435,9 @@
         inner += '<button class="btn small' + (fxm === x[0] ? ' primary' : '') + '" data-act="setfx" data-v="' + x[0] + '">' + x[1] + '</button>';
       });
       inner += '</div></div>';
-      if (fsSupported()) inner += '<div class="set-row"><span>Vollbild</span><button class="btn" data-act="fullscreen">' + (fsActive() ? 'Vollbild verlassen' : 'Vollbild starten') + '</button></div>';
-      inner += '<div class="set-row"><span>Spielstand & Mitnahmen</span><button class="btn" data-act="wipe">Alles zurücksetzen</button></div>';
+      inner += '<div class="set-row"><span>Kampf-Tutorial</span><button class="btn small" data-act="tutrestart">Tutorial erneut starten</button></div>';
+      if (fsSupported()) inner += '<div class="set-row"><span>Vollbild</span><button class="btn small" data-act="fullscreen">' + (fsActive() ? 'Vollbild verlassen' : 'Vollbild starten') + '</button></div>';
+      inner += '<div class="set-row"><span>Spielstand & Mitnahmen</span><button class="btn small" data-act="wipe">Alles zurücksetzen</button></div>';
     } else if (o === 'credits') {
       inner += '<h2>Credits</h2><p><b>Aschenkrone · Kartenspiel</b> — Spielbare Vollversion (Designstand 1.1.2027).</p>';
       inner += '<p class="muted">Reines HTML/CSS/JS ohne externe Abhängigkeiten, offline spielbar über <code>index.html</code> und online über GitHub Pages. Illustrationen aus dem Aschenkrone-Fundus sowie eigens erstellte Kreatur-Artworks.</p>';
@@ -1400,10 +1627,131 @@
     }
   }
 
+  /* ---------- Startbildschirm-Glutpartikel ---------- */
+  var emberRaf = null;
+  function stopMenuEmbers() {
+    if (emberRaf) { cancelAnimationFrame(emberRaf); emberRaf = null; }
+  }
+  function startMenuEmbers() {
+    stopMenuEmbers();
+    var cv = document.getElementById('menu-embers');
+    if (!cv || !cv.getContext) return;
+    if (App.meta && App.meta.prefs && (App.meta.prefs.fx === 'off' || App.meta.prefs.speed === 'off')) return;
+    if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    var ctx = cv.getContext('2d');
+    var w = cv.width = cv.offsetWidth || window.innerWidth;
+    var h = cv.height = cv.offsetHeight || window.innerHeight;
+    var pts = [];
+    var n = Math.min(36, Math.max(16, Math.round(w / 45)));
+    for (var i = 0; i < n; i++) {
+      pts.push({
+        x: Math.random() * w, y: Math.random() * h,
+        r: 1.1 + Math.random() * 2.2,
+        vy: -0.25 - Math.random() * 0.55,
+        vx: (Math.random() - 0.5) * 0.35,
+        a: 0.25 + Math.random() * 0.55,
+        ph: Math.random() * Math.PI * 2
+      });
+    }
+    function tick() {
+      if (!document.getElementById('menu-embers')) { emberRaf = null; return; }
+      ctx.clearRect(0, 0, w, h);
+      for (var i = 0; i < pts.length; i++) {
+        var p = pts[i];
+        p.ph += 0.025;
+        p.x += p.vx + Math.sin(p.ph) * 0.18;
+        p.y += p.vy;
+        if (p.y < -10) { p.y = h + 10; p.x = Math.random() * w; }
+        if (p.x < -10) p.x = w + 10;
+        if (p.x > w + 10) p.x = -10;
+        var alpha = p.a * (0.65 + 0.35 * Math.sin(p.ph * 1.4));
+        ctx.fillStyle = 'rgba(235, 168, 86, ' + alpha.toFixed(3) + ')';
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      emberRaf = requestAnimationFrame(tick);
+    }
+    emberRaf = requestAnimationFrame(tick);
+  }
+
+  /* ---------- Automatisch weiter, wenn keine Aktion möglich ---------- */
+  var autoAdvTimer = null;
+  function clearAutoAdv() { if (autoAdvTimer) { clearTimeout(autoAdvTimer); autoAdvTimer = null; } }
+  function hasPlayableCardOrEquip(c) {
+    var st = c.state;
+    if (st.p.hand.some(function (h) { return handPlayable(c, h).ok; })) return true;
+    if (c.step !== 'atk' && st.p.board.length && (st.p.equips || []).some(function (eq) { return !eq.bearer && E.stat(eq).eqCost <= st.p.ash; })) return true;
+    return false;
+  }
+  function hasPossibleAttacker(c) {
+    var st = c.state;
+    return st.p.board.some(function (u) { return E.canAttack(st, 'p', u); });
+  }
+  function doEndPlayerTurn(c) {
+    var st = c.state;
+    var s5 = FX() && FX().snapshot(st);
+    clearSel(c); c.press = {}; c.step = 'main';
+    E.endTurn(st, 'p');
+    if (AUD()) AUD().play('phase');
+    if (st.over) { render(); if (s5) FX().diffAndPlay(s5, st); return; }
+    c.busy = true; render(); if (s5) FX().diffAndPlay(s5, st);
+    setTimeout(runEnemyTurn, FX() ? FX().stepMs(220) : animMs());
+  }
+  function scheduleAutoAdvance() {
+    clearAutoAdv();
+    if (!App.meta || !App.meta.prefs || App.meta.prefs.autoAdvance === false) return;
+    if (screenOf() !== 'combat' || !App.combat || App.ovl) return;
+    if (TUT() && TUT().isActive()) return;
+    var c = App.combat, st = c.state;
+    if (c.phase !== 'p' || c.busy || c.react || st.over || c.sel || c.eqSel || c.tgtNeed) return;
+    if (c.step === 'main') {
+      if (hasPlayableCardOrEquip(c)) return;
+      var canAtk = hasPossibleAttacker(c);
+      var ms = (App.meta.prefs.speed === 'fast') ? 260 : 680;
+      autoAdvTimer = setTimeout(function () {
+        if (!App.combat || App.combat !== c || c.phase !== 'p' || c.busy || c.react || st.over || App.ovl) return;
+        if (hasPlayableCardOrEquip(c)) return;
+        if (canAtk && hasPossibleAttacker(c)) {
+          c.step = 'atk'; st.phase = 'combat';
+          if (AUD()) AUD().play('phase');
+          if (FX()) FX().banner('Angriff', 'Angreifer wählen', 'atk');
+          render();
+        } else {
+          doEndPlayerTurn(c);
+        }
+      }, ms);
+    } else if (c.step === 'atk') {
+      if (hasPossibleAttacker(c) || st.p.hand.some(function (h) { return handPlayable(c, h).ok; })) return;
+      var ms2 = (App.meta.prefs.speed === 'fast') ? 240 : 620;
+      autoAdvTimer = setTimeout(function () {
+        if (!App.combat || App.combat !== c || c.phase !== 'p' || c.busy || c.react || st.over || App.ovl) return;
+        if (hasPossibleAttacker(c)) return;
+        c.step = 'main2'; st.phase = 'main2';
+        if (hasPlayableCardOrEquip(c)) {
+          if (AUD()) AUD().play('phase');
+          render();
+        } else {
+          doEndPlayerTurn(c);
+        }
+      }, ms2);
+    } else if (c.step === 'main2') {
+      if (hasPlayableCardOrEquip(c)) return;
+      var ms3 = (App.meta.prefs.speed === 'fast') ? 260 : 680;
+      autoAdvTimer = setTimeout(function () {
+        if (!App.combat || App.combat !== c || c.phase !== 'p' || c.busy || c.react || st.over || App.ovl) return;
+        if (hasPlayableCardOrEquip(c)) return;
+        doEndPlayerTurn(c);
+      }, ms3);
+    }
+  }
+
   function render() {
+    clearAutoAdv();
     if (App.combat && !App.combat.step) App.combat.step = 'main'; // ältere Spielstände
     var sc = screenOf(), html = '<div class="shell sc-' + sc + '">' + topbar(sc) + '<div class="wrap">';
     if (sc === 'menu') html += sMenu();
+    else if (sc === 'collection') html += sCollection();
     else if (sc === 'map') html += sMap();
     else if (sc === 'shop') html += sShop();
     else if (sc === 'deck') html += sDeckEditor();
@@ -1411,18 +1759,26 @@
     else if (sc === 'combat') html += sCombat();
     else if (sc === 'reward') html += sReward();
     else if (sc === 'pathend') html += sEnd();
-    html += '</div></div>' + overlayHtml() + '<div class="kwtip" id="kwtip" hidden></div>';
+    html += '</div></div>' + overlayHtml() + (sc === 'combat' && TUT() ? TUT().html() : '') + '<div class="kwtip" id="kwtip" hidden></div>';
     el('app').innerHTML = html;
     document.body.classList.toggle('is-combat', sc === 'combat');
+    if (sc === 'menu') startMenuEmbers(); else stopMenuEmbers();
     if (sc === 'combat') fitCombat();
     if (sc === 'combat' && App.combat && FX()) {
       FX().drawArrows(App.combat, null);
     }
+    if (sc === 'combat' && TUT() && TUT().isActive()) TUT().position();
+    if (AUD()) {
+      AUD().syncPrefs();
+      var th = sc === 'menu' || sc === 'collection' ? 'menu' : (sc === 'combat' && App.combat ? locTheme(App.combat.state.loc) : (App.ui.region || 'unterorten'));
+      AUD().setTheme(th);
+    }
+    if (sc === 'combat') scheduleAutoAdvance();
     save();
   }
 
   /* ---------- Kampf-Ablauf ---------- */
-  function startCombat() {
+  function startCombat(fromMap) {
     var r = App.run, en = Gm.enemyFor(r), h = hero();
     var edeck = [], u = 1;
     Object.keys(en.deck).forEach(function (id) { for (var q = 0; q < en.deck[id]; q++) edeck.push({ uid: 'e' + (u++), id: id, lvl: 0 }); });
@@ -1434,7 +1790,10 @@
     });
     App.combat = { state: st, enc: en, phase: 'p', step: 'main', react: null, sel: null, eqSel: null, tgtNeed: null, press: {}, blocks: {}, blkSel: null, incoming: [], msg: '', pvUid: null, busy: false };
     E.startTurn(st, 'p');
+    markSeen(r.deck.map(function (c) { return c.id; }));
+    markSeen(st.p.hand.map(function (c) { return c.id; }));
     App.screen = 'combat';
+    if (fromMap && TUT()) TUT().maybeStart();
     render();
   }
 
@@ -1648,10 +2007,21 @@
     if (t.dataset.stop) return;
     var act = t.dataset.act;
 
-    if (act === 'closeovl') { if (ev.target.closest('[data-stop]') && t.classList.contains('modal')) return; App.ovl = null; render(); return; }
-    if (act === 'ovl') { App.ovl = t.dataset.o; render(); return; }
+    clearAutoAdv();
+    if (AUD() && act !== 'buy' && act !== 'sell' && act !== 'upgrade' && act !== 'nextphase' && act !== 'endturn') AUD().play('click');
+    if (act === 'closeovl') { if (ev.target.closest('[data-stop]') && t.classList.contains('modal')) return; App.ovl = null; App.ui.inspectCard = null; render(); return; }
+    if (act === 'ovl') {
+      App.ui.railOpen = false;
+      if (t.dataset.o === 'collection') { App.ui.prevScreen = screenOf(); App.screen = 'collection'; App.ovl = null; render(); return; }
+      App.ovl = t.dataset.o; render(); return;
+    }
     if (act === 'rtab') { App.ui.rulesTab = t.dataset.t; render(); return; }
-    if (act === 'cfilter') { App.ui.colFilter = t.dataset.f; render(); return; }
+    if (act === 'cfilter') { App.ui.col.fac = t.dataset.f; render(); return; }
+    if (act === 'colreset') { App.ui.col = { fac: 'all', elem: 'all', type: 'all', cost: 'all', rar: 'all', found: 'all', q: '' }; render(); return; }
+    if (act === 'colback') { App.screen = (App.ui.prevScreen && App.ui.prevScreen !== 'collection') ? App.ui.prevScreen : (App.run ? 'map' : 'menu'); render(); return; }
+    if (act === 'colinspect') { var ccid = t.dataset.cid; if (ccid && C[ccid]) { App.ui.inspectUid = null; App.ui.inspectCard = { uid: 'col_' + ccid, id: ccid, lvl: 0 }; App.ovl = 'inspect'; render(); } return; }
+    if (act === 'dereset') { App.ui.deckFilter = 'all'; App.ui.de = { fac: 'all', type: 'all', cost: 'all', elem: 'all', kw: 'all' }; render(); return; }
+    if (act === 'newgame') { var org = document.getElementById('menu-origins'); if (org && org.scrollIntoView) org.scrollIntoView({ behavior: 'smooth', block: 'start' }); return; }
     if (act === 'fullscreen') { toggleFullscreen(); return; }
     if (act === 'railtoggle') { App.ui.railOpen = !App.ui.railOpen; render(); return; }
     if (act === 'ablage') { App.ui.ablageSide = t.dataset.side; App.ovl = 'ablage'; render(); return; }
@@ -1661,12 +2031,24 @@
     if (act === 'ruleclose') { if (App.combat) { App.combat.ruleOpen = false; render(); } return; }
     if (act === 'setspeed') { App.meta.prefs.speed = t.dataset.v; render(); return; }
     if (act === 'setfx') { App.meta.prefs.fx = t.dataset.v; render(); return; }
-    if (act === 'wipe') { localStorage.removeItem(Gm.META_KEY); App.meta = Gm.newMeta(); App.run = null; App.combat = null; App.ovl = null; App.screen = 'menu'; render(); return; }
+    if (act === 'setautoadv') { App.meta.prefs.autoAdvance = t.dataset.v === '1'; render(); return; }
+    if (act === 'setcolshadow') { App.meta.prefs.colShadow = t.dataset.v === '1'; render(); return; }
+    if (act === 'togglemute') { App.meta.prefs.muted = !App.meta.prefs.muted; if (AUD()) AUD().syncPrefs(); render(); return; }
+    if (act === 'tutnext') { if (TUT()) { TUT().next(); render(); } return; }
+    if (act === 'tutprev') { if (TUT()) { TUT().prev(); render(); } return; }
+    if (act === 'tutskip') { if (TUT()) { TUT().finish(); render(); } return; }
+    if (act === 'tutrestart') {
+      if (TUT()) TUT().restart();
+      App.ovl = null;
+      render(); return;
+    }
+    if (act === 'wipe') { localStorage.removeItem(Gm.META_KEY); App.meta = Gm.newMeta(); App.meta.prefs = Object.assign(defaultPrefs(), App.meta.prefs || {}); ensureSeen(); App.run = null; App.combat = null; App.ovl = null; App.screen = 'menu'; render(); return; }
 
     if (act === 'nav') {
-      App.ui.msg = ''; App.ui.sel = null;
-      if (t.dataset.to === 'map') { App.screen = 'map'; App.ui.pin = nextMark(); }
-      else if (t.dataset.to === 'shop') { App.screen = 'shop'; }
+      App.ui.railOpen = false; App.ui.msg = ''; App.ui.sel = null;
+      if (t.dataset.to === 'collection') { if (screenOf() !== 'collection') App.ui.prevScreen = screenOf(); App.screen = 'collection'; }
+      else if (t.dataset.to === 'map') { App.screen = 'map'; App.ui.pin = nextMark(); }
+      else if (t.dataset.to === 'shop') { App.screen = 'shop'; if (App.run && App.run.shops) { var sh = App.run.shops[App.ui.shopId || 'maera'] || []; markSeen(sh.map(function (w) { return w.id; })); } }
       else if (t.dataset.to === 'deck') { App.screen = 'deck'; }
       else if (t.dataset.to === 'menu') { App.screen = 'menu'; }
       render(); return;
@@ -1682,6 +2064,7 @@
       App.ui.nameInput = nm;
       App.combat = null;
       App.run = Gm.newRun(App.ui.origin, nm, App.meta, Date.now() % 100000 + 1);
+      markSeen(App.run.deck.map(function (c) { return c.id; }));
       App.ui.region = 'unterorten'; App.ui.pin = 'ev1'; App.screen = 'map';
       render(); return;
     }
@@ -1691,17 +2074,17 @@
       if (Gm.shopLocked(App.run, t.dataset.shop || 'maera')) return;
       App.ui.shopId = t.dataset.shop || 'maera'; App.ui.sel = null; App.ui.msg = ''; App.screen = 'shop'; render(); return; }
     if (act === 'goevent') { App.ui.eventId = t.dataset.ev; App.screen = 'event'; render(); return; }
-    if (act === 'gofight') { startCombat(); return; }
+    if (act === 'gofight') { startCombat(true); return; }
 
     // Händler
     if (act === 'selware') { App.ui.sel = { kind: 'ware', idx: +t.dataset.i }; App.ui.msg = ''; render(); return; }
     if (act === 'seldeck') { App.ui.sel = { kind: 'deck', uid: t.dataset.uid }; App.ui.msg = ''; render(); return; }
-    if (act === 'buy') { var rb = Gm.buy(App.run, App.ui.shopId || 'maera', +t.dataset.i); App.ui.msg = rb.ok ? 'Gekauft!' : rb.why; if (rb.ok) App.ui.sel = null; render(); return; }
-    if (act === 'sell') { var rs = Gm.sell(App.run, t.dataset.uid); App.ui.msg = rs.ok ? 'Verkauft (+' + rs.price + ' Gold).' : rs.why; if (rs.ok) App.ui.sel = null; render(); return; }
-    if (act === 'upgrade') { var ru = Gm.upgrade(App.run, t.dataset.uid, App.screen === 'shop' ? (App.ui.shopId || 'maera') : null); App.ui.msg = ru.ok ? 'Aufgewertet!' : ru.why; render(); return; }
+    if (act === 'buy') { var rb = Gm.buy(App.run, App.ui.shopId || 'maera', +t.dataset.i); App.ui.msg = rb.ok ? 'Gekauft!' : rb.why; if (rb.ok) { App.ui.sel = null; markSeen(App.run.deck.map(function (c) { return c.id; })); if (AUD()) AUD().play('buy'); } render(); return; }
+    if (act === 'sell') { var rs = Gm.sell(App.run, t.dataset.uid); App.ui.msg = rs.ok ? 'Verkauft (+' + rs.price + ' Gold).' : rs.why; if (rs.ok) { App.ui.sel = null; if (AUD()) AUD().play('buy'); } render(); return; }
+    if (act === 'upgrade') { var ru = Gm.upgrade(App.run, t.dataset.uid, App.screen === 'shop' ? (App.ui.shopId || 'maera') : null); App.ui.msg = ru.ok ? 'Aufgewertet!' : ru.why; if (ru.ok && AUD()) AUD().play('buy'); render(); return; }
 
     // Deck-Editor
-    if (act === 'dfilter') { App.ui.deckFilter = t.dataset.f; render(); return; }
+    if (act === 'dfilter') { App.ui.deckFilter = t.dataset.f; App.ui.de.type = t.dataset.f; render(); return; }
     if (act === 'desel') { App.ui.deckSel = t.dataset.uid; App.ui.msg = ''; render(); return; }
     if (act === 'deremove') { var rdr = Gm.removeCard(App.run, t.dataset.uid); App.ui.msg = rdr.ok ? 'Karte aus dem Deck entfernt.' : rdr.why; if (rdr.ok) App.ui.deckSel = null; render(); return; }
 
@@ -1858,17 +2241,13 @@
     if (act === 'locact' && c.phase === 'p') { var s4 = FX() && FX().snapshot(st); var rla = E.triggerLoc(st, 'p', c.pvUid); c.msg = rla.ok ? '' : rla.why; if (rla.ok) c.locOpen = false; render(); if (rla.ok && FX()) { FX().locFlash(); if (s4) FX().diffAndPlay(s4, st); } return; }
     if (act === 'nextphase' && c.phase === 'p') {
       clearSel(c); c.msg = '';
+      if (AUD()) AUD().play('phase');
       if (c.step === 'main') { c.step = 'atk'; st.phase = 'combat'; if (FX()) FX().banner('Angriff', 'Angreifer wählen', 'atk'); }
       else if (c.step === 'atk') { c.step = 'main2'; c.press = {}; st.phase = 'main2'; if (FX()) FX().banner('Hauptphase', 'Nach dem Kampf', 'player'); }
       render(); return;
     }
     if (act === 'endturn' && c.phase === 'p') {
-      var s5 = FX() && FX().snapshot(st);
-      clearSel(c); c.press = {}; c.step = 'main';
-      E.endTurn(st, 'p');
-      if (st.over) { render(); if (s5) FX().diffAndPlay(s5, st); return; }
-      c.busy = true; render(); if (s5) FX().diffAndPlay(s5, st);
-      setTimeout(runEnemyTurn, FX() ? FX().stepMs(220) : animMs());
+      doEndPlayerTurn(c);
       return;
     }
     if (act === 'confirmblk' && c.phase === 'block') {
@@ -2067,6 +2446,90 @@
   document.addEventListener('fullscreenchange', function () { render(); });
   document.addEventListener('webkitfullscreenchange', function () { render(); });
   window.addEventListener('scroll', function () { if (Date.now() - kwTouchAt > 1200) hideKwTip(); }, true);
+
+  /* ---------- Rechtsklick & langes Drücken auf Karten -> Großansicht ---------- */
+  function openInspectFromEl(cEl) {
+    if (!cEl || cEl.dataset.unseen === '1') return false;
+    var uid = cEl.dataset.uid;
+    if (App.combat && uid && findCardByUid(App.combat.state, uid)) {
+      App.ui.inspectUid = uid; App.ui.inspectCard = null; App.ovl = 'inspect'; render(); return true;
+    }
+    var cid = cEl.dataset.cid;
+    if (cid && C[cid]) {
+      App.ui.inspectUid = null;
+      App.ui.inspectCard = { uid: 'pv_' + cid, id: cid, lvl: +(cEl.dataset.lvl || 0) };
+      App.ovl = 'inspect'; render(); return true;
+    }
+    return false;
+  }
+
+  document.addEventListener('contextmenu', function (ev) {
+    var cEl = ev.target && ev.target.closest ? ev.target.closest('.card') : null;
+    if (!cEl) return; // Außerhalb von Karten bleibt das normale Browsermenü erhalten
+    if (openInspectFromEl(cEl)) ev.preventDefault();
+  });
+
+  var lpTimer = null, lpStart = null, lpSuppressClick = false;
+  document.addEventListener('pointerdown', function (ev) {
+    if (ev.pointerType !== 'touch') return;
+    var cEl = ev.target && ev.target.closest ? ev.target.closest('.card') : null;
+    if (!cEl || cEl.dataset.unseen === '1') return;
+    lpStart = { x: ev.clientX, y: ev.clientY, el: cEl };
+    clearTimeout(lpTimer);
+    lpTimer = setTimeout(function () {
+      if (lpStart && lpStart.el) {
+        lpSuppressClick = true;
+        openInspectFromEl(lpStart.el);
+        setTimeout(function () { lpSuppressClick = false; }, 450);
+      }
+      lpStart = null;
+    }, 480);
+  }, { passive: true });
+  document.addEventListener('pointermove', function (ev) {
+    if (!lpStart) return;
+    if (Math.hypot(ev.clientX - lpStart.x, ev.clientY - lpStart.y) > 10) { clearTimeout(lpTimer); lpStart = null; }
+  }, { passive: true });
+  ['pointerup', 'pointercancel'].forEach(function (n) {
+    document.addEventListener(n, function () { clearTimeout(lpTimer); lpStart = null; }, { passive: true });
+  });
+  document.addEventListener('click', function (ev) {
+    if (lpSuppressClick) { ev.stopImmediatePropagation(); ev.preventDefault(); lpSuppressClick = false; }
+  }, true);
+
+  /* ---------- Filter-Selects, Sammlung-Suche & Lautstärkeregler ---------- */
+  document.addEventListener('change', function (ev) {
+    var t = ev.target; if (!t) return;
+    if (t.dataset && t.dataset.colf) { App.ui.col[t.dataset.colf] = t.value; render(); return; }
+    if (t.dataset && t.dataset.def) { App.ui.de[t.dataset.def] = t.value; render(); return; }
+  });
+  document.addEventListener('input', function (ev) {
+    var t = ev.target; if (!t) return;
+    if (t.id === 'col-search') {
+      App.ui.col.q = t.value;
+      var pos = t.selectionStart;
+      render();
+      var inp2 = document.getElementById('col-search');
+      if (inp2) { inp2.focus(); try { inp2.setSelectionRange(pos, pos); } catch (e) {} }
+      return;
+    }
+    if (t.id === 'set-musvol') {
+      var v = Math.max(0, Math.min(100, +t.value || 0));
+      App.meta.prefs.musicVol = v / 100;
+      var lm = document.getElementById('lbl-musvol'); if (lm) lm.textContent = v + '%';
+      if (AUD()) AUD().syncPrefs();
+      save(); return;
+    }
+    if (t.id === 'set-sfxvol') {
+      var vs = Math.max(0, Math.min(100, +t.value || 0));
+      App.meta.prefs.sfxVol = vs / 100;
+      var ls = document.getElementById('lbl-sfxvol'); if (ls) ls.textContent = vs + '%';
+      if (AUD()) { AUD().syncPrefs(); AUD().play('click'); }
+      save(); return;
+    }
+  });
+  window.addEventListener('resize', function () {
+    if (screenOf() === 'combat' && TUT() && TUT().isActive()) TUT().position();
+  });
 
   App.render = render;
   App.startCombat = startCombat;

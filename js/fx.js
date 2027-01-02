@@ -17,6 +17,7 @@
     return 'full';
   }
   FX.mode = fxMode;
+  function sfx(name) { if (G.AKAUDIO && G.AKAUDIO.play) G.AKAUDIO.play(name); }
   FX.stepMs = function (base) {
     var p = prefs();
     if (p.speed === 'off') return 0;
@@ -40,8 +41,11 @@
   /* ---------- Snapshot vor Aktion ---------- */
   FX.snapshot = function (st) {
     var root = combatRoot();
+    var pHand = {};
+    (st.p.hand || []).forEach(function (c) { pHand[c.uid] = true; });
     var snap = {
       pHp: st.p.hp, eHp: st.e.hp, pWill: st.p.will, eWill: st.e.will, pCorr: st.p.corr, eCorr: st.e.corr,
+      pHand: pHand, eHandCount: (st.e.hand || []).length,
       pBoard: {}, eBoard: {}, pEq: {}, eEq: {}
     };
     ['p', 'e'].forEach(function (k) {
@@ -70,9 +74,43 @@
   };
 
   /* ---------- Asche-Tod-Partikel ---------- */
-  FX.death = function (rect) {
-    if (fxMode() === 'off' || !rect) return;
+  FX.glide = function (fromRect, toRect, cls) {
+    if (fxMode() === 'off' || !fromRect || !toRect) return;
     var l = fxLayer(); if (!l) return;
+    var g = document.createElement('div');
+    g.className = 'fx-glide ' + (cls || '');
+    var w = Math.max(36, Math.min(76, fromRect.w || 54));
+    var h = Math.max(50, Math.min(106, fromRect.h || 76));
+    g.style.width = w + 'px'; g.style.height = h + 'px';
+    g.style.left = (fromRect.cx - w / 2) + 'px';
+    g.style.top = (fromRect.cy - h / 2) + 'px';
+    l.appendChild(g);
+    void g.offsetWidth;
+    var dx = toRect.cx - fromRect.cx, dy = toRect.cy - fromRect.cy;
+    var sc = cls === 'to-discard' ? 0.55 : 0.92;
+    g.style.transform = 'translate(' + dx.toFixed(0) + 'px,' + dy.toFixed(0) + 'px) scale(' + sc + ')';
+    g.style.opacity = cls === 'to-discard' ? '0.15' : '0.85';
+    setTimeout(function () { if (g.parentNode) g.parentNode.removeChild(g); }, fxMode() === 'reduced' ? 240 : 420);
+  };
+
+  FX.impact = function (rect) {
+    if (fxMode() !== 'full' || !rect) return;
+    var l = fxLayer(); if (!l) return;
+    var ring = document.createElement('div');
+    ring.className = 'fx-impact-ring';
+    ring.style.left = rect.cx + 'px'; ring.style.top = rect.cy + 'px';
+    l.appendChild(ring);
+    setTimeout(function () { if (ring.parentNode) ring.parentNode.removeChild(ring); }, 420);
+  };
+
+  FX.death = function (rect, sideKey) {
+    sfx('death');
+    if (fxMode() === 'off' || !rect) return;
+    var root = combatRoot(), l = fxLayer(); if (!l) return;
+    if (root && sideKey) {
+      var disc = root.querySelector('.piles.' + sideKey + ' .pile.discard');
+      if (disc) FX.glide(rect, relRect(disc, root), 'to-discard');
+    }
     var ghost = document.createElement('div');
     ghost.className = 'fx-death-ghost';
     ghost.style.left = rect.x + 'px'; ghost.style.top = rect.y + 'px';
@@ -164,16 +202,63 @@
     toEl.style.transition = 'none';
     toEl.style.transform = 'translate(' + dx.toFixed(0) + 'px,' + dy.toFixed(0) + 'px) scale(1.08)';
     void toEl.offsetWidth;
-    toEl.style.transition = 'transform .32s cubic-bezier(.22,.8,.32,1)';
+    var dur = fxMode() === 'reduced' ? 180 : 320;
+    toEl.style.transition = 'transform ' + dur + 'ms cubic-bezier(.22,.8,.32,1)';
     toEl.style.transform = '';
-    setTimeout(function () { toEl.style.transition = ''; }, 350);
+    setTimeout(function () {
+      toEl.style.transition = '';
+      toEl.classList.add('fx-land');
+      FX.impact(relRect(toEl, root));
+      setTimeout(function () { toEl.classList.remove('fx-land'); }, 260);
+    }, dur);
   };
 
   /* ---------- Automatisches Diff & Abspielen ---------- */
   FX.diffAndPlay = function (prev, st, opts) {
-    if (!prev || fxMode() === 'off') return;
+    if (!prev) return;
     opts = opts || {};
-    var root = combatRoot(); if (!root) return;
+    var off = fxMode() === 'off';
+    var root = combatRoot();
+    if (!root) return;
+
+    // Ziehen-Animationen: Deck -> Hand (Spieler & Gegner)
+    var drewAny = false;
+    if (prev.pHand) {
+      var pDeckEl = root.querySelector('.piles.p .pile.deck');
+      var pDeckR = pDeckEl ? relRect(pDeckEl, root) : null;
+      (st.p.hand || []).forEach(function (cardInst, idx) {
+        if (!prev.pHand[cardInst.uid]) {
+          drewAny = true;
+          if (!off && pDeckR) {
+            var hEl = root.querySelector('.hand [data-uid="' + cardInst.uid + '"]');
+            if (hEl) {
+              var toR = relRect(hEl, root);
+              setTimeout(function () {
+                FX.glide(pDeckR, toR, 'draw-card');
+                hEl.classList.add('fx-draw-in');
+                setTimeout(function () { hEl.classList.remove('fx-draw-in'); }, 360);
+              }, Math.min(idx * 55, 240));
+            }
+          }
+        }
+      });
+    }
+    if (typeof prev.eHandCount === 'number' && (st.e.hand || []).length > prev.eHandCount) {
+      drewAny = true;
+      if (!off) {
+        var eDeckEl = root.querySelector('.piles.e .pile.deck');
+        var eHandEl = root.querySelector('.ehand');
+        if (eDeckEl && eHandEl) FX.glide(relRect(eDeckEl, root), relRect(eHandEl, root), 'draw-card back');
+      }
+    }
+    if (drewAny) sfx('draw');
+    if (off) {
+      // Auch bei Effekte=Aus passende SFX abspielen
+      if (st.p.hp < prev.pHp || st.e.hp < prev.eHp) sfx('hit');
+      else if (st.p.hp > prev.pHp || st.e.hp > prev.eHp) sfx('heal');
+      if (opts.spellElem) sfx('spell');
+      return;
+    }
 
     // Leben / Wille / Korruption Deltas
     ['p', 'e'].forEach(function (k) {
@@ -185,6 +270,7 @@
       if (hpD !== 0 && hpBar) {
         FX.floatAt(relRect(hpBar, root), (hpD > 0 ? '+' : '') + hpD + ' Leben', hpD > 0 ? 'heal' : 'dmg');
         hpBar.classList.add(hpD > 0 ? 'fx-heal-glow' : 'fx-hit');
+        sfx(hpD > 0 ? 'heal' : 'hit');
       }
       if (willD !== 0 && hud) {
         var wp = hud.querySelector('.res-will');
@@ -213,11 +299,20 @@
               FX.floatAt(relRect(el, root), u.sb ? 'Seelenbann!' : (u.verfall >= 3 ? 'Übernommen!' : 'Verführt!'), u.sb ? 'corr' : 'mind');
             }
           } else if (el) {
+            sfx('play');
             if (opts.fromRect && opts.playedUid === u.uid) FX.flyTo(opts.fromRect, el);
-            else el.classList.add('fx-enter');
+            else if (k === 'e') {
+              var ehEl = root.querySelector('.ehand');
+              if (ehEl) FX.flyTo(relRect(ehEl, root), el);
+              else el.classList.add('fx-enter');
+            } else {
+              el.classList.add('fx-enter');
+              FX.impact(relRect(el, root));
+            }
           }
         } else {
           if ((u.dmg || 0) > o.dmg && el) {
+            sfx('hit');
             FX.hit(el);
             FX.floatAt(relRect(el, root), '-' + ((u.dmg || 0) - o.dmg), 'dmg');
           }
@@ -231,7 +326,7 @@
       Object.keys(oldMap).forEach(function (uid) {
         var switched = st[E.opp(k)].board.some(function (u) { return u.uid === uid; });
         if (!nowIds[uid] && !switched && oldMap[uid].rect) {
-          FX.death(oldMap[uid].rect);
+          FX.death(oldMap[uid].rect, k);
         }
       });
       // Abgefallene Ausrüstung
@@ -245,6 +340,7 @@
     });
 
     if (opts.spellElem) {
+      sfx('spell');
       var tgtEl = opts.tgtUid ? root.querySelector('[data-uid="' + opts.tgtUid + '"]') : root.querySelector('.hud.e .hpbar');
       var tgtRect = tgtEl ? relRect(tgtEl, root) : (opts.tgtUid && ((prev.eBoard[opts.tgtUid] && prev.eBoard[opts.tgtUid].rect) || (prev.pBoard[opts.tgtUid] && prev.pBoard[opts.tgtUid].rect)));
       FX.spell(opts.spellElem, tgtEl, tgtRect);
