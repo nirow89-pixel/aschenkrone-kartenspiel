@@ -70,6 +70,23 @@ Stand: 1. Januar 2027 (umgesetzt in der spielbaren Vollversion).
 - **Gold:** 20 Startgold. Alle 8 Kämpfe bringen zusammen 145 Gold, dazu höchstens 26 Gold aus den beiden Ereignissen (insgesamt bis zu 191 Gold ohne Kartenverkauf und Meta-Bonus). Beim Freischalten von Branna: 46 Gold plus das erste Ereignis (0–14 Gold). Kaufpreise der Karten: 5 / 9 / 15 / 22 Gold.
 - **Simulation** (je 100 Läufe pro Startherkunft): durchschnittlich 86,5–106 Gold aus Kämpfen und etwa 10,6–11,5 Gold aus Ereignissen. Der Bot wertet im Schnitt 1,04–1,33 Karten pro Lauf auf (vorher 2,24–2,99). Die Siegquote liegt bei 29–53 % (vorher 32–58 %).
 
+
+## 3d. Reihen-Synergien, Element-Reaktionen & Ausrüstungs-Sets
+
+- **Reihen-Synergien:**
+  - **Schildwall** (Vorderreihe): Alle eigenen Wesen in der Hinterreihe erhalten +0/+1 (bis +0/+2).
+  - **Vorstoß**: Wechselt nach einem Angriff aus der Vorderreihe automatisch in die Hinterreihe.
+  - **Flanke** (Vorderreihe): +1/+0, solange mindestens ein eigenes Wesen in der Hinterreihe steht.
+  - **Deckung** (Hinterreihe): +1/+0, solange mindestens ein eigenes Wesen in der Vorderreihe steht.
+- **Element-Reaktionen (alle 9 Elemente):**
+  - **Feuer ↔ Eis/Wasser (Schmelze):** Feuer löst Frost sofort auf (beim Ausspielen auf eigenen Wesen, bei Treffern auf Zielen) und fügt Eis/Wasser +1 Schaden zu; Eis/Wasser senkt den Druck von Feuer bis Zugende um −1.
+  - **Licht ↔ Verderbnis (Läuterung):** Licht fügt Verderbnis +1 Schaden zu und verbannt beim Todesstoß; Verderbnis fügt gegen Licht +1 Korruption zu.
+  - **Luft ↔ Erde (Böe & Boden):** Luft erhält im Angriff gegen Erde +1/+0; Erde erhält als Blocker gegen Luft +0/+1.
+  - **Stahl ↔ Schatten (Klinge & Trug):** Stahl fügt Schatten +1 Schaden zu; Schatten fügt gegen Stahl 1 Direktschaden ans gegnerische Leben zu.
+  - **Blut ↔ Stahl / Licht (Blutzoll):** Blut durchdringt Stahl (+1 Schaden); Licht heilt im Kampf gegen Blut +1 Leben.
+- **Ausrüstungs-Sets:** Trägt ein Wesen mindestens **2 Ausrüstungsteile desselben Schmieds**, erhält es einen zusätzlichen Set-Bonus (z. B. *Brannas Schmiedeset* +1/+1 & Durchbruch, *Garde-Rüstzeug* +1/+2 & Wacht, *Nebel-Relikte* +1/+1 & Schweben, *Silberweihe* +0/+2 & Bannfest, *Knochenschmiede* +2/+0 & Zehrung).
+- **Boss- & Elite-Sonderregeln:** Jeder Boss und jeder Elite-Kampf trägt eine eigene Sonderregel (angezeigt im Begegnungsfenster und als Medaillon am rechten Rand des Schlachtfelds).
+
 ## 4. Verfall (Stufen 0–4) & Seelenbann
 
 - **Stufe 0 · Mensch:** Gedruckte Karte.

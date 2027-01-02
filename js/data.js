@@ -18,6 +18,11 @@
     schweben:    { name: 'Schweben',    desc: 'Kann nur von Wesen mit Schweben oder Fernsicht geblockt werden.' },
     fernsicht:   { name: 'Fernsicht',   desc: 'Kann aus der Vorderreihe Wesen mit Schweben blocken. Erlaubt Angriffe auch aus der Hinterreihe.' },
     fernkampf:   { name: 'Fernkampf',   desc: 'Kann auch aus der Hinterreihe angreifen. In der Hinterreihe kann das Wesen nicht blocken.' },
+    schildwall:  { name: 'Schildwall',  desc: 'In der Vorderreihe: Alle eigenen Wesen in der Hinterreihe erhalten +0/+1 (bis +0/+2).' },
+    vorstoss:    { name: 'Vorstoß',     desc: 'Wechselt nach einem Angriff aus der Vorderreihe automatisch in die Hinterreihe.' },
+    flanke:      { name: 'Flanke',      desc: 'In der Vorderreihe: Erhält +1/+0, solange mindestens ein eigenes Wesen in der Hinterreihe steht.' },
+    deckung:     { name: 'Deckung',     desc: 'In der Hinterreihe: Erhält +1/+0, solange mindestens ein eigenes Wesen in der Vorderreihe steht.' },
+    elementreaktion: { name: 'Element-Reaktion', desc: 'Feuer löst Frost/schlägt Eis (+1), Eis dämpft Feuer (−1 Druck); Licht schlägt Verderbnis (+1 & Bann), Verderbnis korrumpiert Licht (+1 Korr.); Luft überfliegt Erde (+1/+0), Erde verankert gegen Luft (+0/+1); Stahl bricht Schatten (+1), Schatten sticht durch Stahl (1 Direktschaden); Blut durchdringt Stahl (+1), Licht heilt gegen Blut (+1 Leben).' },
     vorderreihe: { name: 'Vorderreihe', desc: 'Wesen in der Vorderreihe können angreifen und blocken. Neu ausgespielte Wesen kommen standardmäßig hierher. Reihenwechsel: einmal pro Zug und Wesen, kostenlos in der eigenen Hauptphase; danach kann dieses Wesen in diesem Zug nicht mehr angreifen.' },
     hinterreihe: { name: 'Hinterreihe', desc: 'Wesen in der Hinterreihe können nicht blocken und nur mit Fernsicht oder Fernkampf angreifen. Solange eine eigene Vorderreihe besteht, sind sie kein Kampfziel und nehmen keinen Schaden durch ungeblockte Angriffe. Direkte Zauber wirken weiterhin, außer bei Bannfest. Unterstützungseffekte wirken auch von hier. Reihenwechsel: einmal pro Zug und Wesen, kostenlos in der eigenen Hauptphase; danach in diesem Zug kein Angriff.' },
     wacht:       { name: 'Wacht',       desc: 'Wird beim Angreifen nicht erschöpft und kann danach noch blocken.' },
@@ -135,9 +140,9 @@
       text: 'Zoll. Wacht. Bannfest. Beim Ausspielen: Eigene Wesen erhalten +1/+0.', onPlay: [['buffAll', 1, 0]], flavor: 'Wer ihn anspricht, spricht mit der Mauer hinter ihm.' }),
     kronenbrand: mk({ id: 'kronenbrand', name: 'Kronenbrand', short: 'Kronenbrand', type: 'zeichen', fac: 'krone', rar: 2, cost: 2, n: 3, tgt: 'enemy', elem: 'Feuer', art: 'eq_glutring',
       text: 'Fügt einem Wesen {n} Feuerschaden zu (sonst {m} ans Leben). Verbannt Verfallene (Stufe 3–4).', onPlay: [['pdmg', 'n', 'fire']], flavor: 'Feuer fragt nicht nach Rang, nur nach Trockenheit.' }),
-    streitkolben: mk({ id: 'streitkolben', name: 'Streitkolben', short: 'Streitkolben', type: 'ausruestung', fac: 'krone', rar: 2, cost: 2, eqCost: 1, eqAtk: 2, eqDef: 0, eqKw: ['durchbruch'], art: 'eq_streitkolben',
+    streitkolben: mk({ id: 'streitkolben', name: 'Streitkolben', short: 'Streitkolben', type: 'ausruestung', fac: 'krone', rar: 2, cost: 2, eqCost: 1, eqAtk: 2, eqDef: 0, eqKw: ['durchbruch'], eqSet: 'vael_garde', art: 'eq_streitkolben',
       text: 'Ausrüsten 1. Träger erhält +2/+0 und Durchbruch.', flavor: 'Kein Schnitt. Ein Ende.' }),
-    aschenkrone_eq: mk({ id: 'aschenkrone_eq', name: 'Aschenkrone', short: 'Aschenkrone', type: 'ausruestung', fac: 'krone', rar: 3, cost: 3, eqCost: 2, eqAtk: 2, eqDef: 2, eqKw: ['wacht'], art: 'eq_aschenkrone',
+    aschenkrone_eq: mk({ id: 'aschenkrone_eq', name: 'Aschenkrone', short: 'Aschenkrone', type: 'ausruestung', fac: 'krone', rar: 3, cost: 3, eqCost: 2, eqAtk: 2, eqDef: 2, eqKw: ['wacht'], eqSet: 'vael_garde', art: 'eq_aschenkrone',
       text: 'Ausrüsten 2. Träger erhält +2/+2 und Wacht.', flavor: 'Sie sitzt niemandem leicht. Das ist Absicht.' }),
 
     /* ==================== DORFRAT (Erde · 11 Karten) ==================== */
@@ -161,7 +166,7 @@
       text: 'Alle eigenen Wesen erhalten +1/+1. Heile {n} Leben.', onPlay: [['buffAll', 1, 1], ['heal', 'n']], flavor: 'Was das Land gibt, teilt man vor dem Winter.' }),
     steinhaut: mk({ id: 'steinhaut', name: 'Steinhaut', short: 'Steinhaut', type: 'geruecht', fac: 'rat', rar: 1, cost: 1, n: 3, tgt: 'own', art: 'eq_aschesalbe',
       text: 'Eine eigenes Wesen erhält +0/+{n} und Bannfest bis Zugende.', onPlay: [['tempBuff', 0, 'n'], ['grant', 'bannfest']], flavor: 'Die Rinde spürt das Beil nicht mehr.' }),
-    dorfstahl: mk({ id: 'dorfstahl', name: 'Dorfstahl', short: 'Dorfstahl', type: 'ausruestung', fac: 'rat', rar: 2, cost: 2, eqCost: 1, eqAtk: 1, eqDef: 2, eqKw: ['rueckhalt'], art: 'eq_dorfstahl',
+    dorfstahl: mk({ id: 'dorfstahl', name: 'Dorfstahl', short: 'Dorfstahl', type: 'ausruestung', fac: 'rat', rar: 2, cost: 2, eqCost: 1, eqAtk: 1, eqDef: 2, eqKw: ['rueckhalt'], eqSet: 'branna_stahl', art: 'eq_dorfstahl',
       text: 'Ausrüsten 1. Träger erhält +1/+2 und Rückhalt.', flavor: 'Nicht schön, aber schwer genug für drei Winter.' }),
 
     /* ==================== NEBELBUND (Eis/Wasser · 11 Karten) ==================== */
@@ -185,7 +190,7 @@
       text: 'Frost auf eine gegnerisches Wesen und {n} Schaden an ihr.', onPlay: [['frost', 1], ['pdmg', 'n']], flavor: 'Stillstand ist nur ein langsamerer Tod.' }),
     spiegeltrank: mk({ id: 'spiegeltrank', name: 'Spiegeltrank', short: 'Spiegeltrank', type: 'geruecht', fac: 'nebel', rar: 1, cost: 1, n: 1, art: 'eq_spiegeltrank',
       text: 'Ziehe {n} Karte(n) und erhöhe deinen Willen um 1.', onPlay: [['draw', 'n'], ['will', 1]], flavor: 'Wer hineinsieht, sieht zuerst, wer zurücksieht.' }),
-    nebelklinge: mk({ id: 'nebelklinge', name: 'Nebelklinge', short: 'Nebelklinge', type: 'ausruestung', fac: 'nebel', rar: 3, cost: 2, eqCost: 1, eqAtk: 1, eqDef: 0, eqKw: ['schleier'], art: 'eq_nebelklinge',
+    nebelklinge: mk({ id: 'nebelklinge', name: 'Nebelklinge', short: 'Nebelklinge', type: 'ausruestung', fac: 'nebel', rar: 3, cost: 2, eqCost: 1, eqAtk: 1, eqDef: 0, eqKw: ['schleier'], eqSet: 'nebel_relikt', art: 'eq_nebelklinge',
       text: 'Ausrüsten 1. Träger erhält +1/+0 und Schleier.', flavor: 'Man zieht sie nicht. Man lässt sie verschwinden.' }),
 
     /* ==================== GASSE / ROTE TÜR (Schatten · 12 Karten) ==================== */
@@ -235,7 +240,7 @@
       text: 'Reinigung {n} auf alle eigenen Wesen. Heile 2 Leben.', onPlay: [['reinigung', 'n'], ['heal', 2]], flavor: 'Kein Schatten hält dem ersten Morgen stand.' }),
     stille_mahnung: mk({ id: 'stille_mahnung', name: 'Stille Mahnung', short: 'Mahnung', type: 'geruecht', fac: 'tempel', rar: 1, cost: 1, kw: ['stille'], art: 'loc_tempel',
       text: 'Erhalte Stille und ziehe 1 Karte.', onPlay: [['silence', 1], ['draw', 1]], flavor: 'Ein einziger Schlag, und der Saal hält den Atem an.' }),
-    silberschloss: mk({ id: 'silberschloss', name: 'Silberschließe', short: 'Schließe', type: 'ausruestung', fac: 'tempel', rar: 2, cost: 2, eqCost: 1, eqAtk: 0, eqDef: 3, eqKw: ['bannfest'], art: 'eq_silberschloss',
+    silberschloss: mk({ id: 'silberschloss', name: 'Silberschließe', short: 'Schließe', type: 'ausruestung', fac: 'tempel', rar: 2, cost: 2, eqCost: 1, eqAtk: 0, eqDef: 3, eqKw: ['bannfest'], eqSet: 'tempel_silber', art: 'eq_silberschloss',
       text: 'Ausrüsten 1. Träger erhält +0/+3 und Bannfest.', flavor: 'Verschlossen gegen Flüstern, Blick und Bann.' }),
 
     /* ==================== NEKROMANTEN (Verderbnis · 12 Karten) ==================== */
@@ -263,7 +268,7 @@
       text: 'Ziehe 1 Karte. Alle gegn. Menschen erhalten Verfall {n}.', onPlay: [['draw', 1], ['verfallAllOpp', 'n']], flavor: 'Die Krypta holt zurück, was zu lange aufrecht ging.' }),
     seelenbann_card: mk({ id: 'seelenbann_card', name: 'Seelenbann', short: 'Seelenbann', type: 'bann', fac: 'nekro', rar: 3, cost: 3, kw: ['seelenbann'], tgt: 'enemy', art: 'gebannte-violett-gruen',
       text: 'Seelenbann (Stärke 4): Übernimmt gegn. Menschen (Druck ≤ 3, Verfall 0) für 1 Zug (vertiefbar für 1 Asche).', onPlay: [['seelenbann', 4]], flavor: 'Grünes Licht in den Augen — die Hand gehorcht einem anderen Namen.' }),
-    knochenhandschuh: mk({ id: 'knochenhandschuh', name: 'Knochenhandschuh', short: 'Knochenhand', type: 'ausruestung', fac: 'nekro', rar: 2, cost: 2, eqCost: 1, eqAtk: 2, eqDef: 1, eqKw: ['zehrung'], art: 'eq_knochenhandschuh',
+    knochenhandschuh: mk({ id: 'knochenhandschuh', name: 'Knochenhandschuh', short: 'Knochenhand', type: 'ausruestung', fac: 'nekro', rar: 2, cost: 2, eqCost: 1, eqAtk: 2, eqDef: 1, eqKw: ['zehrung'], eqSet: 'krypta_knochen', art: 'eq_knochenhandschuh',
       text: 'Ausrüsten 1. Träger erhält +2/+1 und Zehrung.', flavor: 'Die Finger schließen sich fester, als es lebende Muskeln könnten.' }),
 
     /* ==================== SÖLDNER (Stahl · 11 Karten) ==================== */
@@ -283,11 +288,11 @@
       text: 'Fügt einer gegnerischen Wesen {n} Schaden zu. Kontrollierst du eine Ausrüstung, ziehe 1 Karte.', onPlay: [['pdmg', 'n'], ['drawIfEq', 1]], flavor: 'Kein Zauber, nur Gewicht und Schwung.' }),
     kriegsgeschrei: mk({ id: 'kriegsgeschrei', name: 'Kriegsgeschrei', short: 'Kriegsgeschrei', type: 'zeichen', fac: 'soeldner', rar: 2, cost: 2, n: 2, art: 'loc_knochenfeld',
       text: 'Alle eigenen Wesen erhalten +{n}/+0 bis Zugende und Durchbruch.', onPlay: [['tempBuffAll', 'n', 0], ['grantAll', 'durchbruch']], flavor: 'Ein einziger Ruf, und die Reihe bricht vorwärts.' }),
-    zweihaender: mk({ id: 'zweihaender', name: 'Zweihänder', short: 'Zweihänder', type: 'ausruestung', fac: 'soeldner', rar: 2, cost: 2, eqCost: 2, eqAtk: 3, eqDef: 0, eqKw: ['vorgriff'], art: 'eq_zweihaender',
+    zweihaender: mk({ id: 'zweihaender', name: 'Zweihänder', short: 'Zweihänder', type: 'ausruestung', fac: 'soeldner', rar: 2, cost: 2, eqCost: 2, eqAtk: 3, eqDef: 0, eqKw: ['vorgriff'], eqSet: 'branna_stahl', art: 'eq_zweihaender',
       text: 'Ausrüsten 2. Träger erhält +3/+0 und Vorgriff.', flavor: 'Wer ihn hebt, braucht keinen Schild mehr.' }),
-    aschepanzer: mk({ id: 'aschepanzer', name: 'Aschepanzer', short: 'Aschepanzer', type: 'ausruestung', fac: 'soeldner', rar: 3, cost: 3, eqCost: 2, eqAtk: 1, eqDef: 3, eqKw: ['wacht'], art: 'eq_brust_aschepanzer',
+    aschepanzer: mk({ id: 'aschepanzer', name: 'Aschepanzer', short: 'Aschepanzer', type: 'ausruestung', fac: 'soeldner', rar: 3, cost: 3, eqCost: 2, eqAtk: 1, eqDef: 3, eqKw: ['wacht'], eqSet: 'branna_stahl', art: 'eq_brust_aschepanzer',
       text: 'Ausrüsten 2. Träger erhält +1/+3 und Wacht.', flavor: 'Geschwärzter Stahl, gehärtet im letzten Brand.' }),
-    beinschienen: mk({ id: 'beinschienen', name: 'Eisen-Beinschienen', short: 'Beinschienen', type: 'ausruestung', fac: 'soeldner', rar: 1, cost: 1, eqCost: 1, eqAtk: 0, eqDef: 2, eqKw: [], art: 'eq_eisen_beinschienen',
+    beinschienen: mk({ id: 'beinschienen', name: 'Eisen-Beinschienen', short: 'Beinschienen', type: 'ausruestung', fac: 'soeldner', rar: 1, cost: 1, eqCost: 1, eqAtk: 0, eqDef: 2, eqKw: [], eqSet: 'branna_stahl', art: 'eq_eisen_beinschienen',
       text: 'Ausrüsten 1. Träger erhält +0/+2.', flavor: 'Schwer genug, um stehen zu bleiben. Leicht genug, um nicht zu fallen.' }),
 
     /* ==================== NEUTRAL (15 Karten) ==================== */
@@ -313,14 +318,32 @@
       text: 'Fügt einer gegn. Wesen {n} Feuerschaden zu (sonst {n} ans Leben).', onPlay: [['pdmg', 'n', 'fire']], flavor: 'Warm in der Tasche, heiß auf dem Stein.' }),
     geruecht: mk({ id: 'geruecht', name: 'Gerücht vom Pfad', short: 'Gerücht', type: 'geruecht', fac: 'n', rar: 1, cost: 1, n: 1, art: 'schriftrolle',
       text: 'Ziehe {n} Karte(n) und +1 Wille.', onPlay: [['draw', 'n'], ['will', 1]], flavor: 'Auf der Straße reist kein Wort allein.' }),
-    aschenklinge: mk({ id: 'aschenklinge', name: 'Aschenklinge', short: 'Aschenklinge', type: 'ausruestung', fac: 'n', rar: 1, cost: 1, eqCost: 1, eqAtk: 2, eqDef: 0, eqKw: [], art: 'aschenklinge',
+    aschenklinge: mk({ id: 'aschenklinge', name: 'Aschenklinge', short: 'Aschenklinge', type: 'ausruestung', fac: 'n', rar: 1, cost: 1, eqCost: 1, eqAtk: 2, eqDef: 0, eqKw: [], eqSet: 'branna_stahl', art: 'aschenklinge',
       text: 'Ausrüsten 1. Träger erhält +2/+0.', flavor: 'Stumpf im Licht, scharf im Staub.' }),
-    aschenschild: mk({ id: 'aschenschild', name: 'Aschenschild', short: 'Aschenschild', type: 'ausruestung', fac: 'n', rar: 1, cost: 1, eqCost: 1, eqAtk: 0, eqDef: 2, eqKw: [], art: 'aschenschild',
+    aschenschild: mk({ id: 'aschenschild', name: 'Aschenschild', short: 'Aschenschild', type: 'ausruestung', fac: 'n', rar: 1, cost: 1, eqCost: 1, eqAtk: 0, eqDef: 2, eqKw: [], eqSet: 'branna_stahl', art: 'aschenschild',
       text: 'Ausrüsten 1. Träger erhält +0/+2.', flavor: 'Vernarbt von zehn fremden Kämpfen.' }),
-    glutring: mk({ id: 'glutring', name: 'Glutring', short: 'Glutring', type: 'ausruestung', fac: 'n', elem: 'Feuer', rar: 2, cost: 2, eqCost: 1, eqAtk: 1, eqDef: 1, eqKw: ['aufbruch'], art: 'eq_glutring',
+    glutring: mk({ id: 'glutring', name: 'Glutring', short: 'Glutring', type: 'ausruestung', fac: 'n', elem: 'Feuer', rar: 2, cost: 2, eqCost: 1, eqAtk: 1, eqDef: 1, eqKw: ['aufbruch'], eqSet: 'vael_garde', art: 'eq_glutring',
       text: 'Ausrüsten 1. Träger erhält +1/+1 und Aufbruch.', flavor: 'Er brennt nicht — er drängt.' }),
-    nebelamulett: mk({ id: 'nebelamulett', name: 'Nebelamulett', short: 'Amulett', type: 'ausruestung', fac: 'n', elem: 'Eis/Wasser', rar: 2, cost: 2, eqCost: 1, eqAtk: 1, eqDef: 1, eqKw: ['zehrung'], art: 'eq_nebelamulett',
-      text: 'Ausrüsten 1. Träger erhält +1/+1 und Zehrung.', flavor: 'Kalt auf der Brust, warm in den Adern.' }),
+    nebelamulett: mk({ id: 'nebelamulett', name: 'Nebelamulett', short: 'Amulett', type: 'ausruestung', fac: 'n', elem: 'Eis/Wasser', rar: 2, cost: 2, eqCost: 1, eqAtk: 1, eqDef: 1, eqKw: ['zehrung'], eqSet: 'nebel_relikt', art: 'eq_nebelamulett',
+      text: 'Ausrüsten 1. Träger erhält +1/+1 und Zehrung.', flavor: 'Kalt wie Morgenwasser — und schwer wie ein Versprechen.' }),
+    /* Neue Reihen-Synergie-Karten & Set-Ausrüstung */
+    schildtraeger_vael: mk({ id: 'schildtraeger_vael', name: 'Schildträger der Garde', short: 'Schildträger', type: 'person', sub: 'mensch', fac: 'krone', rar: 1, cost: 2, atk: 1, def: 4, kw: ['schildwall'], art: 'soldat-speer-stufe0',
+      text: 'Schildwall (eigene Hinterreihe erhält +0/+1).', flavor: 'Er tritt nicht vor, um zu siegen. Er tritt vor, damit die Bogen stehen.' }),
+    spaeher_rat: mk({ id: 'spaeher_rat', name: 'Feldspäher', short: 'Feldspäher', type: 'person', sub: 'mensch', fac: 'rat', rar: 1, cost: 2, atk: 2, def: 2, kw: ['fernkampf', 'deckung'], art: 'tamsin',
+      text: 'Fernkampf. Deckung (+1/+0 in der Hinterreihe bei eigener Vorderreihe).', flavor: 'Zwischen zwei Hecken ist ein Bogen doppelt so lang.' }),
+    pluenderer_gasse: mk({ id: 'pluenderer_gasse', name: 'Gassenstürmer', short: 'Gassenstürmer', type: 'person', sub: 'mensch', fac: 'gasse', rar: 2, cost: 2, atk: 3, def: 2, kw: ['vorstoss'], art: 'raeuber',
+      text: 'Vorstoß (wechselt nach dem Angriff in die Hinterreihe).', flavor: 'Ein Schnitt am Eck, dann schluckt ihn die Nebengasse.' }),
+    lanzen_flanke: mk({ id: 'lanzen_flanke', name: 'Flankenlanze', short: 'Flankenlanze', type: 'person', sub: 'mensch', fac: 'soeldner', rar: 2, cost: 3, atk: 3, def: 3, kw: ['flanke', 'durchbruch'], art: 'kriegerin-speer-dunkel-stufe0',
+      text: 'Flanke (+1/+0 vorn, wenn hinten ein eigenes Wesen steht). Durchbruch.', flavor: 'Wer den Rücken gedeckt weiß, stößt doppelt tief.' }),
+    nebelbogen: mk({ id: 'nebelbogen', name: 'Nebelschütze', short: 'Nebelschütze', type: 'person', sub: 'mensch', fac: 'nebel', rar: 2, cost: 3, atk: 2, def: 3, kw: ['fernsicht', 'deckung'], art: 'nebelmantel',
+      text: 'Fernsicht. Deckung (+1/+0 hinten bei eigener Vorderreihe).', flavor: 'Der Pfeil verlässt den Dunst erst auf Armeslänge.' }),
+    tempelwaechter_wall: mk({ id: 'tempelwaechter_wall', name: 'Torhüter der Glocke', short: 'Torhüter', type: 'person', sub: 'mensch', fac: 'tempel', rar: 2, cost: 3, atk: 2, def: 5, kw: ['schildwall'], art: 'selwyn',
+      text: 'Schildwall (eigene Hinterreihe erhält +0/+1).', flavor: 'Hinter seinem Schild wird selbst das Gebet lauter.' }),
+    silberbrust: mk({ id: 'silberbrust', name: 'Silberharnisch', short: 'Silberharnisch', type: 'ausruestung', fac: 'tempel', rar: 2, cost: 2, eqCost: 1, eqAtk: 1, eqDef: 2, eqKw: ['wacht'], eqSet: 'tempel_silber', art: 'eq_brust_silber',
+      text: 'Ausrüsten 1. Träger erhält +1/+2 und Wacht.', flavor: 'Geweihtes Silber trägt kein Rost, nur Narben.' }),
+    knochenaxt: mk({ id: 'knochenaxt', name: 'Knochenbeil', short: 'Knochenbeil', type: 'ausruestung', fac: 'nekro', rar: 2, cost: 2, eqCost: 1, eqAtk: 2, eqDef: 0, eqKw: ['durchbruch'], eqSet: 'krypta_knochen', art: 'eq_axt_lang',
+      text: 'Ausrüsten 1. Träger erhält +2/+0 und Durchbruch.', flavor: 'Aus alten Rippen geschmiedet, hungrig auf neue.' }),
+
     /* Spezialkarte für Boss-Zusatzbedingung */
     grabwaechter_boss: mk({ id: 'grabwaechter_boss', name: 'Morhilds Grabwächter', short: 'Grabwächter', type: 'person', sub: 'untoter', fac: 'nekro', rar: 4, cost: 4, atk: 2, def: 7, kw: ['wacht', 'bannfest'], pool: false, art: 'knochenwaechter',
       text: 'Bannfest. Wacht. Fällt der Grabwächter, endet der Kampf sofort als Sieg!', flavor: 'Solange er steht, hält das Siegel der Krypta.' })
@@ -381,6 +404,24 @@
     }
   };
 
+  /* Ausrüstungs-Sets (2 Teile desselben Schmieds auf demselben Träger) */
+  var EQ_SETS = {
+    branna_stahl:   { id: 'branna_stahl',   name: 'Brannas Schmiedeset', smith: 'Branna', need: 2, bonus: { atk: 1, def: 1, kw: ['durchbruch'] }, text: 'Set (2 · Branna): +1/+1 und Durchbruch.' },
+    vael_garde:     { id: 'vael_garde',     name: 'Garde-Rüstzeug',      smith: 'Kassian', need: 2, bonus: { atk: 1, def: 2, kw: ['wacht'] },      text: 'Set (2 · Garde): +1/+2 und Wacht.' },
+    nebel_relikt:   { id: 'nebel_relikt',   name: 'Nebel-Relikte',       smith: 'Hella',   need: 2, bonus: { atk: 1, def: 1, kw: ['schweben'] },   text: 'Set (2 · Nebel): +1/+1 und Schweben.' },
+    tempel_silber:  { id: 'tempel_silber',  name: 'Silberweihe',         smith: 'Tempel',  need: 2, bonus: { atk: 0, def: 2, kw: ['bannfest'] },   text: 'Set (2 · Silber): +0/+2 und Bannfest.' },
+    krypta_knochen: { id: 'krypta_knochen', name: 'Knochenschmiede',     smith: 'Krypta',  need: 2, bonus: { atk: 2, def: 0, kw: ['zehrung'] },    text: 'Set (2 · Knochen): +2/+0 und Zehrung.' }
+  };
+
+  /* Element-Reaktionen (alle 9 Elemente) */
+  var ELEM_REACTIONS = [
+    { a: 'Feuer',      b: 'Eis/Wasser', name: 'Schmelze',      desc: 'Feuer löst Frost sofort auf und fügt gegen Eis/Wasser +1 Schaden zu; Eis/Wasser senkt den Druck von Feuer bis Zugende um −1.' },
+    { a: 'Licht',      b: 'Verderbnis', name: 'Läuterung',     desc: 'Licht fügt gegen Verderbnis +1 Schaden zu und verbannt beim Todesstoß; Verderbnis fügt gegen Licht +1 Korruption zu.' },
+    { a: 'Luft',       b: 'Erde',       name: 'Böe & Boden',   desc: 'Luft erhält im Angriff gegen Erde +1/+0; Erde erhält als Blocker gegen Luft +0/+1.' },
+    { a: 'Stahl',      b: 'Schatten',   name: 'Klinge & Trug', desc: 'Stahl fügt gegen Schatten +1 Schaden zu; Schatten fügt gegen Stahl 1 Direktschaden ans gegnerische Leben zu.' },
+    { a: 'Blut',       b: 'Stahl',      name: 'Blutzoll',      desc: 'Blut durchdringt Stahl (+1 Schaden); Licht heilt im Kampf gegen Blut +1 Leben.' }
+  ];
+
   /* 8 Gegner-Decks (1 je Hauptfraktion + Neutral Rußwolf) */
   var ENEMIES = {
     taschendiebin: {
@@ -428,6 +469,7 @@
     morhild: {
       id: 'morhild', name: 'Morhild Aschgebein', sub: 'Boss · Nekromanten · Verderbnis', fac: 'nekro', art: 'morhild',
       hp: 25, gold: 30, aggr: 0.55, loc: 'krypta', boss: true,
+      specialRule: { id: 'morhild_erhebung', name: 'Knochenruf', badge: 'Boss-Regel · Alle 3 Runden', text: 'Alle 3 Runden erhebt Morhild zu Beginn ihres Zuges ein gefallenes Wesen aus ihrer Ablage mit 1 Stand.' },
       extraWin: { kind: 'killUnit', cardId: 'grabwaechter_boss', text: 'Zusatzsieg: Fällt Morhilds Grabwächter (2/8 Bannfest) oder sinkt ihr Leben auf 0, gewinnt ihr sofort!' },
       quote: '„Die Lebenden sind nur geliehene Knochen. Legt ab, was euch schwer wird.“',
       deck: { namenloser: 4, gruftzombie: 3, skelett_bogen: 3, knochenwaechter: 2, seuchentraeger: 1, totenleser: 2, schattenkriegerin: 2, morhild: 1, hauch_verfalls: 2, grabessog: 2, seelenbann_card: 1, knochenhandschuh: 1 }
@@ -501,6 +543,7 @@
     VCHAINS: VCHAINS, SBCHAIN: SBCHAIN,
     CARDS: CARDS, HEROES: HEROES, ENEMIES: ENEMIES,
     EVENTS: EVENTS, SHOPS: SHOPS, STEPS: STEPS,
+    EQ_SETS: EQ_SETS, ELEM_REACTIONS: ELEM_REACTIONS,
     PRICE: PRICE, UPCOST: UPCOST, UPSTEP: UPSTEP, START_GOLD: 20, START_HP: START_HP
   };
 })(typeof window !== 'undefined' ? window : global);

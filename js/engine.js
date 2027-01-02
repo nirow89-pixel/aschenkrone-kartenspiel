@@ -59,6 +59,19 @@
     if (!side || !side.equips) return [];
     return side.equips.filter(function (eq) { return eq.bearer === uid; });
   };
+  E.activeEqSets = function (side, uid) {
+    if (!side || !D.EQ_SETS) return [];
+    var cnt = {};
+    E.equipsOn(side, uid).forEach(function (eq) {
+      var sid = C[eq.id] && C[eq.id].eqSet;
+      if (sid && D.EQ_SETS[sid]) cnt[sid] = (cnt[sid] || 0) + 1;
+    });
+    var out = [];
+    Object.keys(cnt).forEach(function (sid) {
+      if (cnt[sid] >= (D.EQ_SETS[sid].need || 2)) out.push(D.EQ_SETS[sid]);
+    });
+    return out;
+  };
 
   E.kwsOf = function (i, side, st) {
     var b = C[i.id], out = (b.kw || []).slice();
@@ -66,6 +79,9 @@
     if (side) {
       E.equipsOn(side, i.uid).forEach(function (eq) {
         (C[eq.id].eqKw || []).forEach(function (k) { if (out.indexOf(k) < 0) out.push(k); });
+      });
+      E.activeEqSets(side, i.uid).forEach(function (set) {
+        (set.bonus && set.bonus.kw || []).forEach(function (k) { if (out.indexOf(k) < 0) out.push(k); });
       });
     }
     var v = i.verfall || 0;
@@ -109,11 +125,25 @@
           s.atk += es.eqAtk;
           defBonus += es.eqDef;
         });
+        E.activeEqSets(side, i.uid).forEach(function (set) {
+          if (set.bonus) { s.atk += (set.bonus.atk || 0); defBonus += (set.bonus.def || 0); }
+        });
         var kws = E.kwsOf(i, side, st);
         if (kws.indexOf('rueckhalt') >= 0 && side.board.length > 1) defBonus += 1;
         if (kws.indexOf('rudel') >= 0) {
           var others = side.board.filter(function (o) { return o.uid !== i.uid && E.hasKw(o, 'rudel', side, st); }).length;
           s.atk += others;
+        }
+        // Reihen-Synergien (Schildwall, Flanke, Deckung)
+        var myRow = E.rowOf(i);
+        if (myRow === 'back') {
+          var walls = side.board.filter(function (o) {
+            return o.uid !== i.uid && E.rowOf(o) === 'front' && (C[o.id].kw || []).concat(o.kx || []).indexOf('schildwall') >= 0;
+          }).length;
+          if (walls > 0) defBonus += Math.min(2, walls);
+          if (kws.indexOf('deckung') >= 0 && side.board.some(function (o) { return o.uid !== i.uid && E.rowOf(o) === 'front'; })) s.atk += 1;
+        } else {
+          if (kws.indexOf('flanke') >= 0 && side.board.some(function (o) { return o.uid !== i.uid && E.rowOf(o) === 'back'; })) s.atk += 1;
         }
       }
       if (v >= 2) defBonus = Math.min(0, defBonus); // Stufe 2+: keine Stand-Erhöhung
@@ -169,7 +199,7 @@
   E.newCombat = function (o) {
     var st = {
       seed: o.seed || 1, rState: o.seed || 1, log: [], over: null, turn: 0,
-      active: 'p', phase: 'main', uidn: 500, extraWin: o.extraWin || null,
+      active: 'p', phase: 'main', uidn: 500, extraWin: o.extraWin || null, specialRule: o.specialRule || null,
       aggr: o.aggr == null ? 0.55 : o.aggr, talent: o.talent || null
     };
     var locList = D.LOCATIONS[o.locKey || 'unterorten'] || D.LOCATIONS.unterorten;
@@ -338,6 +368,9 @@
     if (!banished && C[i.id].onDeath) {
       runFx(st, k, C[i.id].onDeath, { inst: i });
     }
+    if (st.specialRule && st.specialRule.id === 'vaelis_blutkreis') {
+      healSide(st, 'e', 1);
+    }
     if (!banished) {
       var orig = st[i.origOwner || k];
       if (C[i.id].pool !== false) orig.discard.push({ uid: i.uid, id: i.id, lvl: i.lvl || 0 });
@@ -356,10 +389,10 @@
         if (i._banish) { killUnit(st, k, i, true); return; }
         var dead = !E.hasKw(i, 'unantastbar', s, st) && (i._lethal || (i.dmg || 0) >= E.stat(i, s, st).def);
         if (dead) {
-          var fireBanish = !!(i._fireHit && (i.verfall || 0) >= 3);
-          if (!killUnit(st, k, i, fireBanish)) { i._lethal = false; i._fireHit = false; keep.push(i); }
+          var fireBanish = !!((i._fireHit && (i.verfall || 0) >= 3) || (i._lightHit && E.elemOf(i) === 'Verderbnis'));
+          if (!killUnit(st, k, i, fireBanish)) { i._lethal = false; i._fireHit = false; i._lightHit = false; keep.push(i); }
         } else {
-          i._lethal = false; i._fireHit = false;
+          i._lethal = false; i._fireHit = false; i._lightHit = false;
           keep.push(i);
         }
       });
@@ -388,6 +421,8 @@
           var T = ctx.tgt, isFire = f[2] === 'fire';
           if (T) {
             var amt = v + (isFire && (T.verfall || 0) >= 3 ? 1 : 0);
+            if (isFire && E.elemOf(T) === 'Eis/Wasser') { amt += 1; log(st, 'Element-Reaktion (Schmelze): Feuer fügt Eis/Wasser +1 Schaden zu.'); }
+            if (isFire && T.frozen) { T.frozen = 0; log(st, 'Element-Reaktion (Schmelze): Feuer löst Frost auf ' + C[T.id].name + ' auf.'); }
             T.dmg = (T.dmg || 0) + amt;
             if (isFire) T._fireHit = true;
             log(st, C[T.id].name + ' nimmt ' + amt + (isFire ? ' Feuer' : '') + 'schaden.');
@@ -402,6 +437,7 @@
           var Tu = ctx.tgt;
           if (Tu) {
             var dmgU = E.subOf(Tu) === 'untoter' ? v : rv(f[2], ctx);
+            if (E.elemOf(Tu) === 'Verderbnis') { dmgU += 1; Tu._lightHit = true; log(st, 'Element-Reaktion (Läuterung): Licht fügt Verderbnis +1 Schaden zu.'); }
             Tu.dmg = (Tu.dmg || 0) + dmgU;
             log(st, C[Tu.id].name + ' nimmt ' + dmgU + ' Lichtschaden.');
             removeDead(st);
@@ -641,7 +677,9 @@
     return { ok: true };
   };
   E.aiRowFor = function (st, k, i) {
-    if (E.isRanged(st, k, i)) return 'back';
+    var kws = (C[i.id].kw || []).concat(i.kx || []);
+    if (kws.indexOf('schildwall') >= 0 || kws.indexOf('flanke') >= 0) return 'front';
+    if (kws.indexOf('deckung') >= 0 || E.isRanged(st, k, i)) return 'back';
     var b = C[i.id], s = E.stat(i, st[k], st);
     var onPlay = b.onPlay || [];
     var support = onPlay.some(function (f) {
@@ -713,6 +751,17 @@
       };
       s.board.push(obj);
       if (obj.grabsold) log(st, b.name + ' trägt Grabsold (automatischer Verfall).');
+      // Element-Reaktion (Schmelze): eigenes Feuer-Wesen taut eigene gefrorene Wesen auf
+      if (E.elemOf(obj) === 'Feuer') {
+        s.board.forEach(function (u) {
+          if (u.frozen) { u.frozen = 0; u.exhausted = false; log(st, 'Element-Reaktion (Schmelze): ' + b.name + ' taut ' + C[u.id].name + ' auf.'); }
+        });
+      }
+      // Elite-Sonderregel: Sturm
+      if (k === 'e' && st.specialRule && st.specialRule.id === 'elite_sturm' && (b.cost || 0) <= 2) {
+        obj.ta = (obj.ta || 0) + 1;
+        log(st, 'Elite-Regel (Sturm): ' + b.name + ' erhält +1/+0 bis Zugende.');
+      }
       runFx(st, k, b.onPlay, { inst: obj, tgt: tgt });
     } else if (b.type === 'ausruestung') {
       s.equips.push({ uid: inst.uid, id: inst.id, lvl: inst.lvl || 0, bearer: null });
@@ -867,6 +916,45 @@
       }
     });
     if (!(k === 'p' && st.turn === 1)) draw(st, k, 1);
+    // Boss- & Elite-Sonderregeln zu Beginn des Gegnerzuges
+    if (k === 'e' && st.specialRule) {
+      var sr = st.specialRule.id;
+      if (sr === 'morhild_erhebung' && st.turn > 0 && st.turn % 3 === 0 && s.board.length < BOARD_MAX) {
+        var ixM = s.discard.findIndex(function (c) { return C[c.id] && C[c.id].type === 'person'; });
+        if (ixM >= 0) {
+          var rc = s.discard.splice(ixM, 1)[0];
+          var raised = { uid: 'rz' + (st.uidn++), id: rc.id, lvl: rc.lvl || 0, dmg: 0, fresh: true, exhausted: false, verfall: 0, origOwner: 'e', row: 'front' };
+          raised.dmg = Math.max(0, E.stat(raised, s, st).def - 1);
+          s.board.push(raised);
+          log(st, 'Boss-Regel (Knochenruf): Morhild erhebt ' + C[rc.id].name + ' mit 1 Stand aus ihrer Ablage!');
+        }
+      } else if (sr === 'hella_nebelspiegel' && st.turn > 0 && st.turn % 2 === 0) {
+        var readyP = st.p.board.filter(function (u) { return !u.frozen && !u.exhausted; })[0];
+        if (readyP) { readyP.frozen = 1; readyP.exhausted = true; log(st, 'Boss-Regel (Nebelspiegel): Hella legt Frost auf ' + C[readyP.id].name + '!'); }
+        else { draw(st, 'e', 1); log(st, 'Boss-Regel (Nebelspiegel): Hella zieht 1 Karte.'); }
+      } else if (sr === 'brem_zins' && st.turn > 0 && st.turn % 2 === 0) {
+        st.p.debt += 1; s.ash += 1;
+        log(st, 'Boss-Regel (Zinsfälligkeit): Ihr erhaltet Schuld 1; Brem erhält +1 Asche.');
+      } else if (sr === 'vaelis_blutkreis' && st.turn > 0 && st.turn % 3 === 0 && s.board.length >= 2) {
+        var weak = s.board.slice().sort(function (a, b) { return E.stat(a, s, st).atk - E.stat(b, s, st).atk; })[0];
+        if (weak) {
+          s.board.splice(s.board.indexOf(weak), 1);
+          detachEquips(st, 'e', weak.uid);
+          var spId = C.blutdiener_kult ? 'blutdiener_kult' : 'gruftzombie';
+          s.board.push({ uid: 'bk' + (st.uidn++), id: spId, lvl: 0, dmg: 0, fresh: false, exhausted: false, verfall: 0, origOwner: 'e', row: 'front' });
+          log(st, 'Boss-Regel (Blutkreis): Vaelis opfert ' + C[weak.id].name + ' und ruft einen ' + C[spId].name + '!');
+        }
+      } else if (sr === 'elite_vorhut' && st.turn === 1) {
+        s.ash += 1; draw(st, 'e', 1);
+        log(st, 'Elite-Regel (Vorhut): ' + s.name + ' beginnt mit +1 Asche und +1 Karte.');
+      } else if (sr === 'elite_schleier' && st.turn > 0 && st.turn % 3 === 0 && s.board.length) {
+        s.board[0].tmpKw = (s.board[0].tmpKw || []).concat(['schleier']);
+        log(st, 'Elite-Regel (Schattenmantel): ' + C[s.board[0].id].name + ' erhält Schleier bis Zugende.');
+      } else if (sr === 'elite_schuld' && st.turn > 0 && st.turn % 2 === 0) {
+        st.p.debt += 1;
+        log(st, 'Elite-Regel (Zinsdruck): Ihr erhaltet Schuld 1.');
+      }
+    }
     st.phase = 'main';
     check(st);
   };
@@ -949,6 +1037,26 @@
         var bStat = E.stat(B, dSide, st);
         var aFirst = E.hasKw(A, 'vorgriff', aSide, st), bFirst = E.hasKw(B, 'vorgriff', dSide, st);
         var aPower = aStat.atk, bPower = bStat.atk;
+        // Element-Reaktionen im Kampf (alle 9 Elemente)
+        var elA = E.elemOf(A), elB = E.elemOf(B);
+        if (elA === 'Feuer' && elB === 'Eis/Wasser') { aPower += 1; if (B.frozen) B.frozen = 0; log(st, 'Element-Reaktion (Schmelze): Feuer +1 Schaden gegen Eis/Wasser.'); }
+        if (elB === 'Feuer' && elA === 'Eis/Wasser') { bPower += 1; if (A.frozen) A.frozen = 0; log(st, 'Element-Reaktion (Schmelze): Feuer +1 Schaden gegen Eis/Wasser.'); }
+        if (elA === 'Eis/Wasser' && elB === 'Feuer') { B.ta = (B.ta || 0) - 1; bPower = Math.max(0, bPower - 1); log(st, 'Element-Reaktion (Schmelze): Eis/Wasser dämpft Feuer (−1 Druck).'); }
+        if (elB === 'Eis/Wasser' && elA === 'Feuer') { A.ta = (A.ta || 0) - 1; aPower = Math.max(0, aPower - 1); log(st, 'Element-Reaktion (Schmelze): Eis/Wasser dämpft Feuer (−1 Druck).'); }
+        if (elA === 'Licht' && elB === 'Verderbnis') { aPower += 1; B._lightHit = true; log(st, 'Element-Reaktion (Läuterung): Licht +1 Schaden & Bann gegen Verderbnis.'); }
+        if (elB === 'Licht' && elA === 'Verderbnis') { bPower += 1; A._lightHit = true; log(st, 'Element-Reaktion (Läuterung): Licht +1 Schaden & Bann gegen Verderbnis.'); }
+        if (elA === 'Verderbnis' && elB === 'Licht') { addCorr(st, dKey, 1); log(st, 'Element-Reaktion (Läuterung): Verderbnis gegen Licht (+1 Korruption).'); }
+        if (elB === 'Verderbnis' && elA === 'Licht') { addCorr(st, atkKey, 1); log(st, 'Element-Reaktion (Läuterung): Verderbnis gegen Licht (+1 Korruption).'); }
+        if (elA === 'Luft' && elB === 'Erde') { aPower += 1; log(st, 'Element-Reaktion (Böe & Boden): Luft überfliegt Erde (+1/+0).'); }
+        if (elB === 'Erde' && elA === 'Luft') { B.td = (B.td || 0) + 1; bStat.def += 1; log(st, 'Element-Reaktion (Böe & Boden): Erde verankert gegen Luft (+0/+1).'); }
+        if (elA === 'Stahl' && elB === 'Schatten') { aPower += 1; log(st, 'Element-Reaktion (Klinge & Trug): Stahl bricht Schatten (+1 Schaden).'); }
+        if (elB === 'Stahl' && elA === 'Schatten') { bPower += 1; log(st, 'Element-Reaktion (Klinge & Trug): Stahl bricht Schatten (+1 Schaden).'); }
+        if (elA === 'Schatten' && elB === 'Stahl') { dSide.hp -= 1; log(st, 'Element-Reaktion (Klinge & Trug): Schatten sticht durch Stahl (−1 Leben).'); }
+        if (elB === 'Schatten' && elA === 'Stahl') { aSide.hp -= 1; log(st, 'Element-Reaktion (Klinge & Trug): Schatten sticht durch Stahl (−1 Leben).'); }
+        if (elA === 'Blut' && elB === 'Stahl') { aPower += 1; log(st, 'Element-Reaktion (Blutzoll): Blut durchdringt Stahl (+1 Schaden).'); }
+        if (elB === 'Blut' && elA === 'Stahl') { bPower += 1; log(st, 'Element-Reaktion (Blutzoll): Blut durchdringt Stahl (+1 Schaden).'); }
+        if (elA === 'Licht' && elB === 'Blut') { healSide(st, atkKey, 1); log(st, 'Element-Reaktion (Blutzoll): Licht heilt gegen Blut (+1 Leben).'); }
+        if (elB === 'Licht' && elA === 'Blut') { healSide(st, dKey, 1); log(st, 'Element-Reaktion (Blutzoll): Licht heilt gegen Blut (+1 Leben).'); }
         var aZehr = E.hasKw(A, 'zehrung', aSide, st), bZehr = E.hasKw(B, 'zehrung', dSide, st);
         var aSiech = E.hasKw(A, 'siechtum', aSide, st), bSiech = E.hasKw(B, 'siechtum', dSide, st);
         var aDurch = E.hasKw(A, 'durchbruch', aSide, st);
@@ -1000,12 +1108,25 @@
         if (E.hasKw(A, 'zehrung', aSide, st) && aStat.atk > 0) healSide(st, atkKey, aStat.atk);
       }
       A._attacking = false;
+      if (E.hasKw(A, 'vorstoss', aSide, st) && E.rowOf(A) === 'front') {
+        A._vorstossBack = true;
+      }
     });
     if (unblockedDmg > 0) {
       dSide.hp -= unblockedDmg;
       log(st, dSide.name + ' verliert ' + unblockedDmg + ' Leben durch ' + unblockedCount + ' Angriff(e).');
+      if (atkKey === 'e' && st.specialRule && st.specialRule.id === 'elite_blutzoll') {
+        healSide(st, 'e', unblockedCount);
+      }
     }
     removeDead(st);
+    aSide.board.forEach(function (u) {
+      if (u._vorstossBack) {
+        delete u._vorstossBack;
+        u.row = 'back';
+        log(st, 'Vorstoß: ' + C[u.id].name + ' weicht in die Hinterreihe aus.');
+      }
+    });
     st.phase = 'main';
     check(st);
   };

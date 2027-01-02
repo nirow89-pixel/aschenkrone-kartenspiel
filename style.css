@@ -2232,3 +2232,18 @@ body:not(.is-combat) .card.sm .kwline {
 /* Leben über 25 (keine Obergrenze) */
 .hpbar.over{border-color:rgba(218,178,96,.65);box-shadow:0 0 8px rgba(218,178,96,.22)}
 .hpbar.over .hpfill{background:linear-gradient(90deg,#8c2c2c,#c6513c 65%,#d8a956)}
+
+/* BP-11: Boss-/Elite-Sonderregel Medaillon, Set-Anzeige */
+.rule-box{margin:8px 0;padding:8px 10px;border-radius:4px;font-size:12.5px;line-height:1.4;background:rgba(168,62,62,.12);border:1px solid rgba(208,118,98,.42);color:#f0ddd2}
+.rule-box.elite-rule{background:rgba(196,158,82,.11);border-color:rgba(216,176,96,.42);color:#efe4cc}
+.rulemed{position:absolute;right:14px;top:50%;transform:translateY(-50%);z-index:26;width:54px;height:54px;border-radius:50%;padding:4px;background:radial-gradient(circle,#2a1618 0%,#140b0d 72%);border:1.5px solid rgba(214,132,108,.75);color:#e6a88a;cursor:pointer;box-shadow:0 4px 16px rgba(0,0,0,.65),0 0 12px rgba(196,78,78,.28);transition:transform .16s,box-shadow .16s}
+.rulemed.elite{background:radial-gradient(circle,#272013 0%,#141009 72%);border-color:rgba(216,176,96,.78);color:#e6c77c;box-shadow:0 4px 16px rgba(0,0,0,.65),0 0 12px rgba(216,176,96,.25)}
+.rulemed:hover,.rulemed.open{transform:translateY(-50%) scale(1.06)}
+.rulemed svg{width:100%;height:100%;display:block}
+.rulemed-tip{display:none;position:absolute;right:64px;top:50%;transform:translateY(-50%);width:260px;padding:9px 11px;border-radius:5px;background:rgba(16,14,18,.97);border:1px solid rgba(214,132,108,.55);color:#efe6dc;font-size:12px;line-height:1.35;text-align:left;box-shadow:0 8px 24px rgba(0,0,0,.75);pointer-events:none;z-index:40}
+.rulemed-tip b{display:block;color:#f1be9e;margin-bottom:3px;font-family:var(--disp);font-size:11.5px;letter-spacing:.04em}
+.rulemed:hover .rulemed-tip,.rulemed:focus-visible .rulemed-tip{display:block}
+.rulepanel{position:absolute;right:76px;top:50%;transform:translateY(-50%);z-index:45;width:min(300px,84vw);padding:12px 14px;border-radius:6px;background:rgba(18,15,19,.98);border:1px solid rgba(214,132,108,.6);box-shadow:0 12px 32px rgba(0,0,0,.82);color:#eee6dc;font-size:12.5px;line-height:1.45}
+.rulepanel h3{margin:4px 0 6px;font-family:var(--disp);font-size:15px;color:#f2c7a4}
+.eqset-line{font-size:10px;line-height:1.25;color:#e4c98e;background:rgba(201,166,107,.1);border:1px solid rgba(201,166,107,.32);border-radius:3px;padding:3px 6px;margin:3px 8px 0;text-align:center}
+.set-badge{position:absolute;right:6px;top:6px;z-index:5;font-size:8px;font-weight:700;letter-spacing:.06em;padding:1px 4px;border-radius:2px;background:rgba(46,35,16,.92);border:1px solid rgba(222,188,120,.75);color:#f3ddaa}

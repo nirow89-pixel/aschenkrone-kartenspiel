@@ -356,6 +356,54 @@ ok(bad === 0, '400 Zufallskämpfe ohne NaN/Timeout (bad=' + bad + ')');
   ok(st.p.hp === 29, 'Heilung steigt über 25 ohne Obergrenze (ist ' + st.p.hp + ')');
 })();
 
+
+// BP-11 Meilenstein 2: Boss-Regel, Reihen-Synergien, Element-Reaktionen, Ausrüstungs-Sets
+(function () {
+  var stB = E.newCombat({ seed: 21, playerDeck: mkDeck(['reisender','reisender','reisender','reisender','reisender']), enemyDeck: mkDeck(['gruftzombie','gruftzombie','gruftzombie','gruftzombie','gruftzombie']), specialRule: D.ENEMIES.morhild.specialRule });
+  stB.e.board = []; stB.e.discard = [{ uid: 'dz1', id: 'gruftzombie', lvl: 0 }];
+  stB.turn = 3;
+  E.startTurn(stB, 'e');
+  ok(stB.e.board.length === 1 && stB.e.board[0].id === 'gruftzombie' && (E.stat(stB.e.board[0], stB.e, stB).def - stB.e.board[0].dmg) === 1, 'Boss-Regel Knochenruf erhebt Wesen mit 1 Stand');
+
+  var stR = E.newCombat({ seed: 22, locIdx: 0, playerDeck: mkDeck(['reisender','reisender','reisender','reisender','reisender']), enemyDeck: mkDeck(['reisender','reisender','reisender','reisender','reisender']) });
+  var sw = { uid: 'sw1', id: 'schildtraeger_vael', lvl: 0, dmg: 0, fresh: false, row: 'front' };
+  var sp = { uid: 'sp1', id: 'spaeher_rat', lvl: 0, dmg: 0, fresh: false, row: 'back' };
+  var fl = { uid: 'fl1', id: 'lanzen_flanke', lvl: 0, dmg: 0, fresh: false, row: 'front' };
+  var vs = { uid: 'vs1', id: 'pluenderer_gasse', lvl: 0, dmg: 0, fresh: false, row: 'front' };
+  stR.p.board = [sw, sp, fl, vs];
+  ok(E.stat(sp, stR.p, stR).def === C.spaeher_rat.def + 1, 'Schildwall gibt Hinterreihe +0/+1');
+  ok(E.stat(sp, stR.p, stR).atk === C.spaeher_rat.atk + 1, 'Deckung gibt Hinterreihe +1/+0 bei Vorderreihe');
+  ok(E.stat(fl, stR.p, stR).atk === C.lanzen_flanke.atk + 1, 'Flanke gibt Vorderreihe +1/+0 bei Hinterreihe');
+  E.resolveAttack(stR, 'p', ['vs1'], {});
+  ok(vs.row === 'back', 'Vorstoß wechselt nach Angriff in die Hinterreihe');
+
+  var stE = E.newCombat({ seed: 23, playerDeck: mkDeck(['reisender','reisender','reisender','reisender','reisender']), enemyDeck: mkDeck(['reisender','reisender','reisender','reisender','reisender']) });
+  var uFr = { uid: 'ufr', id: 'reisender', lvl: 0, dmg: 0, fresh: false, frozen: 1, exhausted: true, row: 'front' };
+  stE.p.board = [uFr]; stE.p.ash = 5; stE.p.maxAsh = 5;
+  stE.p.hand = [{ uid: 'f1', id: 'burgwache', lvl: 0 }];
+  E.playCard(stE, 'p', 'f1');
+  ok(!uFr.frozen && !uFr.exhausted, 'Element-Reaktion Schmelze: Feuer-Wesen taut eigenes gefrorenes Wesen auf');
+
+  var stL = E.newCombat({ seed: 24, playerDeck: mkDeck(['reisender','reisender','reisender','reisender','reisender']), enemyDeck: mkDeck(['reisender','reisender','reisender','reisender','reisender']) });
+  var lightU = { uid: 'lu', id: 'glockenwaechter', lvl: 0, dmg: 0, fresh: false, row: 'front' };
+  var nekU = { uid: 'nu', id: 'namenloser', lvl: 0, dmg: 0, fresh: false, row: 'front' };
+  stL.p.board = [lightU]; stL.e.board = [nekU];
+  E.resolveAttack(stL, 'p', ['lu'], { lu: 'nu' });
+  ok(stL.e.board.length === 0, 'Element-Reaktion Läuterung: Licht verbannt Verderbnis-Wesen statt Wiederkehr');
+
+  var stS = E.newCombat({ seed: 25, playerDeck: mkDeck(['reisender','reisender','reisender','reisender','reisender']), enemyDeck: mkDeck(['reisender','reisender','reisender','reisender','reisender']) });
+  var tr = { uid: 'tr1', id: 'reisender', lvl: 0, dmg: 0, fresh: false, row: 'front' };
+  stS.p.board = [tr];
+  stS.p.equips = [
+    { uid: 'eq1', id: 'aschenklinge', lvl: 0, bearer: 'tr1' },
+    { uid: 'eq2', id: 'aschenschild', lvl: 0, bearer: 'tr1' }
+  ];
+  var sets = E.activeEqSets(stS.p, 'tr1');
+  var stTr = E.stat(tr, stS.p, stS);
+  ok(sets.length === 1 && sets[0].id === 'branna_stahl', 'Ausrüstungs-Set aktiv bei 2 Teilen');
+  ok(stTr.atk === C.reisender.atk + 2 + 1 && stTr.def === C.reisender.def + 2 + 1 && E.hasKw(tr, 'durchbruch', stS.p, stS), 'Set-Bonus (+1/+1 & Durchbruch) wirkt auf Träger');
+})();
+
 console.log('Regeltests:', pass, 'OK,', fail, 'FAIL');
 if (fail > 0) process.exit(1);
 console.log('ALLE REGELTESTS OK');

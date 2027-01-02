@@ -174,8 +174,12 @@
       }
       h += '<div class="txt"><span class="txt-inner">' + bodyHtml + '</span></div>';
       if (sz === 'lg' && b.flavor) h += '<div class="flav">' + esc(b.flavor) + '</div>';
+      if (sz === 'lg' && b.eqSet && D.EQ_SETS && D.EQ_SETS[b.eqSet]) {
+        h += '<div class="eqset-line"><b>' + esc(D.EQ_SETS[b.eqSet].name) + ':</b> ' + esc(D.EQ_SETS[b.eqSet].text) + '</div>';
+      }
       if (sz === 'lg' && eqs.length) {
-        h += '<div class="eqlist">Ausrüstung: ' + eqs.map(function (e) { return esc(C[e.id].name); }).join(', ') + '</div>';
+        var actSets = side ? E.activeEqSets(side, inst.uid) : [];
+        h += '<div class="eqlist">Ausrüstung: ' + eqs.map(function (e) { return esc(C[e.id].name); }).join(', ') + (actSets.length ? ' · <b>' + actSets.map(function (x) { return esc(x.name); }).join(', ') + '</b>' : '') + '</div>';
       }
     } else if (sz === 'sm') {
       var kwLine = kws.slice(0, 2).map(function (k) { return D.KEYWORDS[k] ? D.KEYWORDS[k].name : k; }).join(' · ');
@@ -199,6 +203,8 @@
     } else if (b.type === 'ausruestung' && (sz === 'md' || sz === 'lg')) {
       h += '<div class="pl eqp" title="Ausrüsten-Kosten">⚔ ' + s.eqCost + '</div>';
     }
+    var activeSetsCard = (b.type === 'person' && side) ? E.activeEqSets(side, inst.uid) : [];
+    if (activeSetsCard.length) h += '<div class="set-badge" title="' + esc(activeSetsCard.map(function (x) { return x.text; }).join(' ')) + '">SET</div>';
     if (opts.tag) h += '<div class="tagline">' + esc(opts.tag) + '</div>';
     h += '</div></div>';
     return h;
@@ -407,6 +413,7 @@
       h += '<p>' + esc(en.quote) + '</p>';
       h += '<p class="muted">' + esc(en.sub) + ' · Leben ' + en.hp + ' · Sieg: +' + en.gold + ' Gold & Kartenwahl</p>';
       h += '<p class="muted"><b>Kampfplatz (' + (locList[0] ? locList[0].place : en.loc) + '):</b> ' + locList.map(function (l) { return l.name; }).join(' / ') + '</p>';
+      if (en.specialRule) h += '<p class="rule-box' + (en.boss ? ' boss-rule' : ' elite-rule') + '"><b>' + esc(en.specialRule.badge || (en.boss ? 'Boss-Regel' : 'Elite-Regel')) + ' · ' + esc(en.specialRule.name) + ':</b> ' + esc(en.specialRule.text) + '</p>';
       if (en.extraWin) h += '<p class="extrawin">' + esc(en.extraWin.text) + '</p>';
       if (st === 'next') h += '<div class="btn-row"><button class="btn primary" data-act="gofight">Kampf beginnen</button></div>';
       else if (st === 'done') h += '<p class="muted">Bereits besiegt.</p>';
@@ -738,6 +745,17 @@
       '<span class="locmed-tip"><b>Ort · ' + esc(loc.name) + '</b><span>' + esc(loc.text) + '</span><i>Klicken für Ortswirkungen</i></span>' +
       '</button>' + locPanelHtml(c);
   }
+  function ruleMedallionHtml(c) {
+    var st = c.state, sr = st.specialRule;
+    if (!sr) return '';
+    var isBoss = !!(c.enc && c.enc.boss);
+    return '<button class="rulemed' + (isBoss ? ' boss' : ' elite') + (c.ruleOpen ? ' open' : '') + '" data-act="rulepanel" aria-label="Sonderregel">' +
+      '<svg viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="30" fill="none" stroke="currentColor" stroke-width="1.6"/>' +
+      '<circle cx="32" cy="32" r="24" fill="none" stroke="currentColor" stroke-width=".9" stroke-dasharray="3 2"/>' +
+      '<path d="M18 42l4-18 10 8 10-8 4 18zM18 46h28" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>' +
+      '<span class="rulemed-tip"><b>' + esc(sr.badge || (isBoss ? 'Boss-Regel' : 'Elite-Regel')) + ' · ' + esc(sr.name) + '</b><span>' + esc(sr.text) + '</span></span>' +
+      '</button>' + (c.ruleOpen ? '<div class="rulepanel" data-stop="1"><div class="locpanel-h"><b>' + esc(sr.badge || 'Sonderregel') + '</b><button class="btn tiny" data-act="ruleclose" aria-label="Schließen">✕</button></div><h3>' + esc(sr.name) + '</h3><p>' + esc(sr.text) + '</p></div>' : '');
+  }
   function locPanelHtml(c) {
     if (!c.locOpen) return '';
     var st = c.state, loc = st.loc; if (!loc) return '';
@@ -1034,7 +1052,7 @@
     h += '<div class="bf th-' + th + '" style="--acc:' + THEME_ACCENT[th] + '">';
     h += '<div class="bf-bg" style="background-image:url(' + img(bgArt) + ')"></div><div class="bf-shade"></div>';
     h += '<div class="bf-frame" aria-hidden="true">' + cornerSvg('tl') + cornerSvg('tr') + cornerSvg('bl') + cornerSvg('br') + '</div>';
-    h += medallionHtml(c);
+    h += medallionHtml(c) + ruleMedallionHtml(c);
     h += '<div class="bf-in">' + locBanner(c);
     h += fieldHtml(c, 'e');
     h += '<div class="mid" id="mid">' + promptBannerHtml(c) + '</div>';
@@ -1412,7 +1430,7 @@
       seed: (r.seed * 131 + r.step * 29 + Date.now() % 997) | 0,
       playerName: r.name, playerHp: D.START_HP || 25, playerWill: r.startWill, playerDeck: r.deck, pref: h.facs, talent: h.talent,
       enemyName: en.name, enemyHp: D.START_HP || 25, enemyDeck: edeck, aggr: en.aggr,
-      locKey: en.loc, locIdx: Gm.pickLocIdx(r, en.loc), extraWin: en.extraWin || null
+      locKey: en.loc, locIdx: Gm.pickLocIdx(r, en.loc), extraWin: en.extraWin || null, specialRule: en.specialRule || null
     });
     App.combat = { state: st, enc: en, phase: 'p', step: 'main', react: null, sel: null, eqSel: null, tgtNeed: null, press: {}, blocks: {}, blkSel: null, incoming: [], msg: '', pvUid: null, busy: false };
     E.startTurn(st, 'p');
@@ -1637,8 +1655,10 @@
     if (act === 'fullscreen') { toggleFullscreen(); return; }
     if (act === 'railtoggle') { App.ui.railOpen = !App.ui.railOpen; render(); return; }
     if (act === 'ablage') { App.ui.ablageSide = t.dataset.side; App.ovl = 'ablage'; render(); return; }
-    if (act === 'locpanel') { if (App.combat) { App.combat.locOpen = !App.combat.locOpen; render(); } return; }
+    if (act === 'locpanel') { if (App.combat) { App.combat.locOpen = !App.combat.locOpen; App.combat.ruleOpen = false; render(); } return; }
     if (act === 'locclose') { if (App.combat) { App.combat.locOpen = false; render(); } return; }
+    if (act === 'rulepanel') { if (App.combat) { App.combat.ruleOpen = !App.combat.ruleOpen; App.combat.locOpen = false; render(); } return; }
+    if (act === 'ruleclose') { if (App.combat) { App.combat.ruleOpen = false; render(); } return; }
     if (act === 'setspeed') { App.meta.prefs.speed = t.dataset.v; render(); return; }
     if (act === 'setfx') { App.meta.prefs.fx = t.dataset.v; render(); return; }
     if (act === 'wipe') { localStorage.removeItem(Gm.META_KEY); App.meta = Gm.newMeta(); App.run = null; App.combat = null; App.ovl = null; App.screen = 'menu'; render(); return; }

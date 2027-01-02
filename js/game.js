@@ -212,7 +212,7 @@
         seed: seed * 97 + run.step * 13 + 7,
         playerName: run.name, playerHp: run.hp, playerWill: run.startWill, playerDeck: run.deck, pref: h.facs, talent: h.talent,
         enemyName: en.name, enemyHp: en.hp, enemyDeck: edeck, aggr: en.aggr,
-        locKey: en.loc, locIdx: Gm.pickLocIdx(run, en.loc), extraWin: en.extraWin || null
+        locKey: en.loc, locIdx: Gm.pickLocIdx(run, en.loc), extraWin: en.extraWin || null, specialRule: en.specialRule || null
       });
       res.fights.push({ enemy: en.id, r: c.result, t: c.turn, hp: c.hp });
       if (c.result === 'win') {
