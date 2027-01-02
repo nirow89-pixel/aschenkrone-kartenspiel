@@ -464,6 +464,8 @@ ok(bad === 0, '400 Zufallskämpfe ohne NaN/Timeout (bad=' + bad + ')');
   P.addXp(meta, 5000);
   ok(p.level === P.MAX_LEVEL && p.xp === 0, 'Profil: Höchststufe 10');
   ok(P.setTitle(meta, 'veteran') === (p.titles.indexOf('veteran') >= 0), 'Profil: nur erhaltene Titel aktivierbar');
+})();
+
 /* === 13. Neue Fraktionen, Schlüsselwörter, Kombos & Gebiete I–IV (BP-11) === */
 (function () {
   var G = global.AKGAME;
@@ -525,7 +527,7 @@ ok(bad === 0, '400 Zufallskämpfe ohne NaN/Timeout (bad=' + bad + ')');
   });
 
   // Gebietsfreischaltung I -> II -> III -> IV & Ereignisketten
-  var run = G.newRun('vael', {}, 901);
+  var run = G.newRun('nebelwanderer', 'Test', G.newMeta(), 901);
   ok(G.regionUnlocked(run, 'unterorten') && !G.regionUnlocked(run, 'duesterwald'), 'Initial nur Gebiet I frei');
   run.step = 9;
   var win1 = G.winFight(run);
@@ -551,12 +553,30 @@ ok(bad === 0, '400 Zufallskämpfe ohne NaN/Timeout (bad=' + bad + ')');
   ok(D.DIFFICULTIES && D.DIFFICULTIES.leicht && D.DIFFICULTIES.normal && D.DIFFICULTIES.schwer, '3 Schwierigkeitsgrade definiert');
   var mk6 = function () { return ['reisender','reisender','reisender','reisender','reisender','reisender','reisender'].map(function (id, i) { return { uid: 'd' + i, id: id, lvl: 0 }; }); };
   var stL = E.newCombat({ playerDeck: mk6(), enemyDeck: mk6(), difficulty: 'leicht', seed: 11 });
-  var stN = E.newCombat({ playerDeck: mk6(), enemyDeck: mk6(), difficulty: 'normal', seed: 11 });
-  var stS = E.newCombat({ playerDeck: mk6(), enemyDeck: mk6(), difficulty: 'schwer', seed: 11 });
+  var stN = E.newCombat({ playerDeck: mk6(), enemyDeck: mk6(), difficulty: 'normal', regionIdx: 1, seed: 11 });
+  var stS = E.newCombat({ playerDeck: mk6(), enemyDeck: mk6(), difficulty: 'schwer', regionIdx: 1, seed: 11 });
   ok(stL.e.hp === 25 && stN.e.hp === 25 && stS.e.hp === 25, 'Alle Schwierigkeitsgrade starten mit genau 25 Leben');
   ok(stL.e.hand.length === 4 && stN.e.hand.length === 5 && stS.e.hand.length === 5, 'Normal/Schwer geben Gegner +1 Startkarte statt HP');
   E.startTurn(stS, 'p'); E.startTurn(stS, 'e');
   ok(stS.e.ash === 2, 'Schwer gibt Gegner +1 Start-Asche in Runde 1');
+})();
+
+
+/* === 15. Heldenprofil-Verknüpfung (Elite-EP, Ruf +3 Sonderangebot, Ruf -2 Elite) === */
+(function () {
+  var P = global.AKPROFILE, G = global.AKGAME;
+  var meta = G.newMeta();
+  var p = P.ensure(meta);
+  ok(P.FACS.indexOf('fahrende') >= 0 && P.FACS.indexOf('gilde') >= 0 && P.FACS.indexOf('kult') >= 0, 'Profil kennt alle 3 neuen Fraktionen');
+  var rElite = P.onFight(meta, null, { enemy: D.ENEMIES.glashexe_elite, won: true, hp: 20 });
+  ok(rElite.xp === P.XP.elite && p.stats.eliteWon === 1 && p.titles.indexOf('elitejaeger') >= 0, 'Elite-Gegner gibt 35 EP & Titel Elitejäger');
+  p.rep.nebel = 3;
+  var runRep = G.newRun('nebelwanderer', 'Ruf', meta, 77);
+  var stock = G.makeShop(runRep, 'maera');
+  ok(stock.length === 7 && stock[6].special === true, 'Ruf +3 schaltet Sonderangebot beim passenden Händler frei');
+  p.rep.gasse = -2;
+  var host = G.hostileEliteFor(runRep);
+  ok(host && host.fac === 'gasse' && host.enemyId === 'kael_elite', 'Ruf -2 ermöglicht feindliche Elite-Begegnung');
 })();
 
 console.log('Regeltests:', pass, 'OK,', fail, 'FAIL');

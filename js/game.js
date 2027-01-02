@@ -97,7 +97,30 @@
 
   Gm.makeShop = function (run, shopId) {
     var cfg = D.SHOPS[shopId] || D.SHOPS.maera;
-    return Gm.draftOffer(run, 6, { 1: 5, 2: 3.5, 3: 1.5, 4: 0.4 }, cfg).map(function (id) { return { id: id, sold: false }; });
+    var items = Gm.draftOffer(run, 6, { 1: 5, 2: 3.5, 3: 1.5, 4: 0.4 }, cfg).map(function (id) { return { id: id, sold: false }; });
+    var P = PR(), m = profMeta(run);
+    if (P && m && P.shopRep(m, shopId) >= 3) {
+      var spec = Gm.draftOffer(run, 1, { 1: 0, 2: 0, 3: 4, 4: 3 }, cfg)[0];
+      if (spec) items.push({ id: spec, sold: false, special: true });
+    }
+    return items;
+  };
+  var HOSTILE_ELITES = {
+    krone: 'dorian_elite', soeldner: 'dorian_elite', rat: 'dorian_elite', tempel: 'dorian_elite',
+    nebel: 'glashexe_elite', fahrende: 'glashexe_elite', nekro: 'glashexe_elite',
+    gasse: 'kael_elite', gilde: 'kael_elite', kult: 'kult_berum'
+  };
+  Gm.hostileEliteFor = function (run) {
+    var P = PR(), m = profMeta(run);
+    if (!P || !m) return null;
+    var prof = P.ensure(m);
+    for (var i = 0; i < P.FACS.length; i++) {
+      var f = P.FACS[i];
+      if ((prof.rep[f] || 0) <= -2 && HOSTILE_ELITES[f] && D.ENEMIES[HOSTILE_ELITES[f]]) {
+        return { fac: f, enemyId: HOSTILE_ELITES[f], enemy: D.ENEMIES[HOSTILE_ELITES[f]] };
+      }
+    }
+    return null;
   };
 
   Gm.price = function (id) { return D.PRICE[C[id].rar] || 9; };

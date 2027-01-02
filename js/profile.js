@@ -5,7 +5,7 @@
   var P = {};
   P.MAX_LEVEL = 10;
   P.REP_MIN = -3; P.REP_MAX = 3;
-  P.FACS = ['krone', 'rat', 'nebel', 'gasse', 'tempel', 'nekro', 'soeldner'];
+  P.FACS = ['krone', 'rat', 'nebel', 'gasse', 'tempel', 'nekro', 'soeldner', 'fahrende', 'gilde', 'kult'];
 
   /* EP-Quellen */
   P.XP = { fight: 20, elite: 35, boss: 60, loss: 5, event: 10, pathWin: 30 };

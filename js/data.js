@@ -978,7 +978,7 @@
     },
     kreuzung: {
       id: 'kreuzung', num: 'III', name: 'Kreuzung (Berum)', sub: 'Gilde, Zahlhaus & Schmuggler', art: 'map_kreuzung',
-      hint: 'Wird nach dem Sieg über Hella, Frau im Wald (Gebiet II) freigeschaltet.',
+      hint: 'Öffnet sich nach dem Düsterwald (Sieg über Hella, Gebiet II).',
       shops: ['fenwick_shop', 'pell'],
       steps: [
         { id: 'k_ev1',  kind: 'event', eventId: 'wilder_wal_ev',       label: 'Ereignis I: Würfel im Wilden Wal' },
@@ -1010,7 +1010,7 @@
     },
     aschenstadt: {
       id: 'aschenstadt', num: 'IV', name: 'Aschenstadt', sub: 'Stadtmächte & verborgener Blut-Kult', art: 'map_aschenstadt',
-      hint: 'Wird nach dem Sieg über Vater Lothar Brem (Gebiet III) freigeschaltet.',
+      hint: 'Öffnet sich nach der Kreuzung (Berum) (Sieg über Vater Lothar Brem, Gebiet III).',
       shops: ['kassian', 'vessa_shop'],
       steps: [
         { id: 'a_ev1',  kind: 'event', eventId: 'ratskammer_ev',         label: 'Ereignis I: Audienz in der Ratskammer' },

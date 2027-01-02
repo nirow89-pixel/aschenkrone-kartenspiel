@@ -227,7 +227,7 @@ async function playFullRunInBrowser(page, originId, takeShots) {
     const regions = [
       ['unterorten','I','Unterorten & Umland','map_umland',''],
       ['duesterwald','II','Düsterwald','map_duesterwald','nach dem Sieg über Morhild'],
-      ['berum','III','Kreuzung (Berum)','map_kreuzung','nach dem Düsterwald'],
+      ['kreuzung','III','Kreuzung (Berum)','map_kreuzung','nach dem Düsterwald'],
       ['aschenstadt','IV','Aschenstadt','map_aschenstadt','nach der Kreuzung (Berum)']
     ];
     const tabs = await page.$$eval('.regtab', els => els.map(e => [e.dataset.id, e.querySelector('.rnum').textContent, e.querySelector('b').textContent]));
@@ -1016,8 +1016,8 @@ async function playFullRunInBrowser(page, originId, takeShots) {
 
     // Ruf-Ansicht
     await page.click('[data-act="proftab"][data-t="ruf"]');
-    assert.strictEqual(await page.locator('.rep-card').count(), 7, vp.tag + ': Ruf-Karten fehlen');
-    assert.strictEqual(await page.locator('.rep-card .crest').count(), 7, vp.tag + ': Wappen fehlen');
+    assert.strictEqual(await page.locator('.rep-card').count(), 10, vp.tag + ': Ruf-Karten fehlen');
+    assert.strictEqual(await page.locator('.rep-card .crest').count(), 10, vp.tag + ': Wappen fehlen');
     await shot(page, 'bp12-ruf-' + vp.tag);
 
     // Platzhalter
