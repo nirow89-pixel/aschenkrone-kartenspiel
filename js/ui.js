@@ -273,29 +273,29 @@
 
   /* ---------- Hauptkarte mit Gebietsleiste I–IV ---------- */
   var REGIONS = [
-    { id: 'unterorten', num: 'I', name: 'Unterorten & Umland', sub: 'Erster Abschnitt · 8 Kämpfe', open: true, art: 'map_unterorten',
+    { id: 'unterorten', num: 'I', name: 'Unterorten & Umland', sub: 'Erster Abschnitt · 8 Kämpfe', open: true, art: 'map_umland',
       hint: 'Vom Nebelpfad über Maeras Schenke und das Knochenfeld bis in die Krypta.' },
-    { id: 'aschenstadt', num: 'II', name: 'Aschenstadt', sub: 'Zweiter Abschnitt', open: false, art: 'loc_burg',
-      hint: 'Öffnet sich nach dem Sieg über Morhild in Unterorten. Burg, Markt, Tempel und Bordell.' },
-    { id: 'duesterwald', num: 'III', name: 'Düsterwald', sub: 'Dritter Abschnitt', open: false, art: 'loc_hexenhuette',
-      hint: 'Öffnet sich nach Aschenstadt. Hellas Hütte, Nebelbund und alte Rituale.' },
-    { id: 'berum', num: 'IV', name: 'Berum', sub: 'Späterer Ausbau', open: false, art: 'loc_nebelpfad',
-      hint: 'Hafenstadt der Gilde, Fahrenden und Schmuggler.' }
+    { id: 'duesterwald', num: 'II', name: 'Düsterwald', sub: 'Zweiter Abschnitt', open: false, art: 'map_duesterwald',
+      hint: 'Öffnet sich nach dem Sieg über Morhild in Unterorten & Umland. Hellas Hütte, Nebelbund und alte Rituale.' },
+    { id: 'berum', num: 'III', name: 'Kreuzung (Berum)', sub: 'Dritter Abschnitt', open: false, art: 'map_kreuzung',
+      hint: 'Öffnet sich nach dem Düsterwald. An der Kreuzung in den grünen Auen führen die Wege nach Berum, der Hafenstadt der Gilde, Fahrenden und Schmuggler.' },
+    { id: 'aschenstadt', num: 'IV', name: 'Aschenstadt', sub: 'Vierter Abschnitt', open: false, art: 'map_aschenstadt',
+      hint: 'Öffnet sich nach der Kreuzung (Berum). Burg, Markt, Tempel und Bordell.' }
   ];
 
   var MARKS = [
-    { id: 'ev1',    kind: 'event', eventId: 'wolf_am_pfad', step: 0, x: 14, y: 40, name: 'Der Wolf am Pfad', place: 'Dorfzentrum' },
-    { id: 'maera',  kind: 'shop',  shopId: 'maera',         step: -1, x: 26, y: 20, name: 'Maeras Schenke', place: 'Händlerin' },
-    { id: 'f1',     kind: 'fight', enemy: 'taschendiebin',  step: 1, x: 24, y: 60, name: 'Gassenbande', place: 'Unterorten' },
-    { id: 'f2',     kind: 'fight', enemy: 'russwolf',       step: 2, x: 36, y: 74, name: 'Der Rußwolf', place: 'Nebelpfad' },
-    { id: 'f3',     kind: 'fight', enemy: 'tamsin',         step: 3, x: 43, y: 46, name: 'Tamsin', place: 'Unterorten' },
-    { id: 'ev2',    kind: 'event', eventId: 'wegkreuz',     step: 4, x: 54, y: 30, name: 'Am Wegkreuz', place: 'Kreuzung' },
-    { id: 'branna', kind: 'shop',  shopId: 'branna',        step: -2, x: 64, y: 16, name: 'Brannas Schmiede', place: 'Schmiedin' },
-    { id: 'f4',     kind: 'fight', enemy: 'jorina',         step: 5, x: 56, y: 62, name: 'Jorina', place: 'Nebelpfad' },
-    { id: 'f5',     kind: 'fight', enemy: 'rika',           step: 6, x: 68, y: 76, name: 'Rika Stahl', place: 'Knochenfeld' },
-    { id: 'f6',     kind: 'fight', enemy: 'edrik',          step: 7, x: 74, y: 44, name: 'Hauptmann Edrik', place: 'Stadttor' },
-    { id: 'f7',     kind: 'fight', enemy: 'graumann',       step: 8, x: 85, y: 62, name: 'Graumann', place: 'Krypta-Vorhalle' },
-    { id: 'boss',   kind: 'boss',  enemy: 'morhild',        step: 9, x: 88, y: 28, name: 'Morhild Aschgebein', place: 'Die Krypta' }
+    { id: 'ev1',    kind: 'event', eventId: 'wolf_am_pfad', step: 0, x: 71, y: 11, name: 'Der Wolf am Pfad', place: 'Dorfzentrum' },
+    { id: 'maera',  kind: 'shop',  shopId: 'maera',         step: -1, x: 88, y: 14, name: 'Maeras Schenke', place: 'Händlerin' },
+    { id: 'f1',     kind: 'fight', enemy: 'taschendiebin',  step: 1, x: 86, y: 32, name: 'Gassenbande', place: 'Unterorten' },
+    { id: 'f2',     kind: 'fight', enemy: 'russwolf',       step: 2, x: 58, y: 30, name: 'Der Rußwolf', place: 'Nebelpfad' },
+    { id: 'f3',     kind: 'fight', enemy: 'tamsin',         step: 3, x: 70, y: 48, name: 'Tamsin', place: 'Unterorten' },
+    { id: 'ev2',    kind: 'event', eventId: 'wegkreuz',     step: 4, x: 49, y: 40, name: 'Am Wegkreuz', place: 'Kreuzung' },
+    { id: 'branna', kind: 'shop',  shopId: 'branna',        step: -2, x: 63, y: 63, name: 'Brannas Schmiede', place: 'Schmiedin' },
+    { id: 'f4',     kind: 'fight', enemy: 'jorina',         step: 5, x: 48, y: 20, name: 'Jorina', place: 'Nebelpfad' },
+    { id: 'f5',     kind: 'fight', enemy: 'rika',           step: 6, x: 25, y: 17, name: 'Rika Stahl', place: 'Knochenfeld' },
+    { id: 'f6',     kind: 'fight', enemy: 'edrik',          step: 7, x: 48, y: 84, name: 'Hauptmann Edrik', place: 'Stadttor' },
+    { id: 'f7',     kind: 'fight', enemy: 'graumann',       step: 8, x: 28, y: 67, name: 'Graumann', place: 'Krypta-Vorhalle' },
+    { id: 'boss',   kind: 'boss',  enemy: 'morhild',        step: 9, x: 12, y: 52, name: 'Morhild Aschgebein', place: 'Die Krypta' }
   ];
 
   var ICON = {
@@ -385,9 +385,9 @@
     if (!curReg.open) {
       h += '<div class="map-layout"><div class="mapframe locked-reg">';
       h += '<div class="map-art" style="background-image:url(\'' + img(curReg.art) + '\')"></div>';
-      h += '<div class="reg-lock-ovl">' + ICON.lock + '<h3>' + esc(curReg.name) + '</h3><p>' + esc(curReg.sub) + ' · Gesperrt</p></div>';
+      h += '<div class="reg-lock-ovl"><div class="reg-lock-box">' + ICON.lock + '<h3>' + esc(curReg.name) + '</h3><p>' + esc(curReg.sub) + ' · Gesperrt</p></div></div>';
       h += '</div><div class="panel detail">' + '<div class="detail-top"><span class="dkind">Gesperrtes Gebiet</span></div>';
-      h += '<h3>' + esc(curReg.name) + '</h3><div class="dart locked-dart"><img src="' + img(curReg.art) + '" alt=""></div>';
+      h += '<h3>' + esc(curReg.name) + '</h3><div class="dart locked-dart"><img src="' + img(curReg.art) + '" alt="">' + '<span class="thumb-lock">' + ICON.lock + '</span></div>';
       h += '<p>' + esc(curReg.hint) + '</p>';
       h += '<div class="btn-row"><button class="btn" data-act="region" data-id="unterorten">Zurück nach Unterorten</button></div></div></div>';
       return h;
@@ -397,11 +397,11 @@
     var selM = MARKS.filter(function (x) { return x.id === App.ui.pin; })[0] || MARKS[0];
 
     h += '<div class="map-layout"><div class="mapframe">';
-    h += '<div class="map-art" style="background-image:url(\'' + img('map_unterorten') + '\')"></div>';
+    h += '<div class="map-art" style="background-image:url(\'' + img(curReg.art) + '\')"></div>';
     // Gezeichneter Pfad durch die 10 Pfad-Stationen
     h += '<svg class="mapsvg" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">';
-    h += '<path class="road" d="M 14 40 Q 19 52, 24 60 T 36 74 Q 40 60, 43 46 Q 48 36, 54 30 Q 55 46, 56 62 Q 62 72, 68 76 Q 71 60, 74 44 Q 80 54, 85 62 Q 87 44, 88 28"/>';
-    h += '<path class="road side" d="M 14 40 Q 20 28, 26 20 M 54 30 Q 60 22, 64 16"/>';
+    h += '<path class="road" d="M 71 11 Q 80 22, 86 32 Q 72 28, 58 30 Q 69 36, 70 48 Q 60 47, 49 40 Q 44 30, 48 20 Q 36 12, 25 17 Q 29 40, 48 84 Q 37 76, 28 67 Q 18 63, 12 52"/>';
+    h += '<path class="road side" d="M 71 11 Q 80 10, 88 14 M 49 40 Q 55 53, 63 63"/>';
     h += '</svg>';
 
     MARKS.forEach(function (m) {
@@ -579,7 +579,7 @@
     var r = App.run, win = r.result === 'win', opts = Gm.metaOptions(r);
     var h = '<div class="end-wrap"><div class="h-row"><h1>' + (win ? 'Gebiet I bezwungen!' : 'Der Pfad endet hier') + '</h1><span class="sub">' + esc(r.name) + ', ' + hero().name + '</span></div>';
     h += '<img class="end-art" src="' + img(win ? 'loc_dorf' : 'loc_krypta') + '" alt="">';
-    h += '<div class="panel tight">' + '<p>' + (win ? 'Morhilds Krypta ist gefallen. Das Umland von Unterorten atmet auf — und der Weg nach Aschenstadt liegt vor euch.' : 'Euer Leben ist aufgebraucht. Nehmt einen kleinen Trost mit für den nächsten Versuch.') + '</p>';
+    h += '<div class="panel tight">' + '<p>' + (win ? 'Morhilds Krypta ist gefallen. Das Umland von Unterorten atmet auf — und der Weg in den Düsterwald liegt vor euch.' : 'Euer Leben ist aufgebraucht. Nehmt einen kleinen Trost mit für den nächsten Versuch.') + '</p>';
     h += '<p class="muted">Begegnungen gewonnen: ' + r.fights.length + ' von 8 · Stapel: ' + r.deck.length + ' Karten · Gold: ' + r.gold + '</p></div>';
     if (!r.metaDone) {
       h += '<h2 class="sub" style="margin:14px 0 0;font-family:Cinzel,Georgia,serif;letter-spacing:.1em">' + (win ? 'Eine Mitnahme wählen' : 'Trostpreis') + '</h2>';

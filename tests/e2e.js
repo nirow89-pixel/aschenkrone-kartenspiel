@@ -192,6 +192,33 @@ async function playFullRunInBrowser(page, originId, takeShots) {
   await page.click('[data-act="origin"][data-id="' + originId + '"]');
   await page.click('[data-act="start"]');
   await waitImgs(page);
+  if (takeShots) {
+    const regions = [
+      ['unterorten','I','Unterorten & Umland','map_umland',''],
+      ['duesterwald','II','Düsterwald','map_duesterwald','nach dem Sieg über Morhild'],
+      ['berum','III','Kreuzung (Berum)','map_kreuzung','nach dem Düsterwald'],
+      ['aschenstadt','IV','Aschenstadt','map_aschenstadt','nach der Kreuzung (Berum)']
+    ];
+    const tabs = await page.$$eval('.regtab', els => els.map(e => [e.dataset.id, e.querySelector('.rnum').textContent, e.querySelector('b').textContent]));
+    if (JSON.stringify(tabs) !== JSON.stringify(regions.map(r => r.slice(0,3)))) throw new Error('Falsche Gebietsreihenfolge: ' + JSON.stringify(tabs));
+    for (let i=0; i<regions.length; i++) {
+      const [id,,,art,hint]=regions[i];
+      await page.click('.regtab[data-id="' + id + '"]');
+      const src='img/' + art + '.webp';
+      const ok=await page.evaluate(async ({src,i,hint}) => {
+        const im=new Image(); im.src=src;
+        try { await im.decode(); } catch(e) { return false; }
+        if (!document.querySelector('.map-art').style.backgroundImage.includes(src)) return false;
+        if (i===0) return document.querySelectorAll('.mapframe .mk').length===12;
+        const thumb=document.querySelector('.locked-dart img');
+        return !!thumb && thumb.getAttribute('src')===src &&
+          !!document.querySelector('.reg-lock-ovl .reg-lock-box') &&
+          document.querySelector('.panel.detail').textContent.includes(hint);
+      }, {src,i,hint});
+      if (!ok) throw new Error('Falsche Gebietskarte: ' + id);
+    }
+    await page.click('.regtab[data-id="unterorten"]');
+  }
   if (takeShots) await testMapPinClickOnly(page);
   if (takeShots) await shot(page, '02-hauptkarte');
 
