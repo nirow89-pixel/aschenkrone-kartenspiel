@@ -372,8 +372,15 @@
       h += '<p class="muted">Leben ' + (D.START_HP || 25) + ' · Wille ' + o.startWill + ' · 30 Karten</p>';
       h += '</div></div>';
     });
-    h += '</div><div class="btn-row" style="margin-top:14px"><label class="muted">Name</label><input id="inp-name" value="' + esc(App.ui.nameInput || 'Elja') + '" maxlength="24">';
-    h += '<button class="btn primary" data-act="start">Neuen Pfad beginnen</button></div></div>';
+    var curDiff = (App.meta.prefs && App.meta.prefs.difficulty) || 'normal';
+    h += '</div><div class="btn-row" style="margin-top:14px;flex-wrap:wrap"><label class="muted">Name</label><input id="inp-name" value="' + esc(App.ui.nameInput || 'Elja') + '" maxlength="24">';
+    h += '<span class="muted" style="margin-left:8px">Schwierigkeit:</span>';
+    ['leicht', 'normal', 'schwer'].forEach(function (dk) {
+      var df = D.DIFFICULTIES[dk];
+      h += '<button class="btn small' + (curDiff === dk ? ' primary' : '') + '" data-act="setdiff" data-v="' + dk + '" title="' + esc(df.desc) + '">' + df.name + '</button>';
+    });
+    h += '<button class="btn primary" data-act="start">Neuen Pfad beginnen</button></div>';
+    h += '<p class="muted" style="margin-top:6px;font-size:.86em">' + esc(D.DIFFICULTIES[curDiff].desc) + '</p></div>';
 
     // Meta-Fortschritt
     h += '<div class="panel tight"><h2>Mitnahmen (bleiben nach jedem Pfad)</h2>';
@@ -384,31 +391,12 @@
   }
 
   /* ---------- Hauptkarte mit Gebietsleiste I–IV ---------- */
-  var REGIONS = [
-    { id: 'unterorten', num: 'I', name: 'Unterorten & Umland', sub: 'Erster Abschnitt · 8 Kämpfe', open: true, art: 'map_umland',
-      hint: 'Vom Nebelpfad über Maeras Schenke und das Knochenfeld bis in die Krypta.' },
-    { id: 'duesterwald', num: 'II', name: 'Düsterwald', sub: 'Zweiter Abschnitt', open: false, art: 'map_duesterwald',
-      hint: 'Öffnet sich nach dem Sieg über Morhild in Unterorten & Umland. Hellas Hütte, Nebelbund und alte Rituale.' },
-    { id: 'berum', num: 'III', name: 'Kreuzung (Berum)', sub: 'Dritter Abschnitt', open: false, art: 'map_kreuzung',
-      hint: 'Öffnet sich nach dem Düsterwald. An der Kreuzung in den grünen Auen führen die Wege nach Berum, der Hafenstadt der Gilde, Fahrenden und Schmuggler.' },
-    { id: 'aschenstadt', num: 'IV', name: 'Aschenstadt', sub: 'Vierter Abschnitt', open: false, art: 'map_aschenstadt',
-      hint: 'Öffnet sich nach der Kreuzung (Berum). Burg, Markt, Tempel und Bordell.' }
-  ];
-
-  var MARKS = [
-    { id: 'ev1',    kind: 'event', eventId: 'wolf_am_pfad', step: 0, x: 71, y: 11, name: 'Der Wolf am Pfad', place: 'Dorfzentrum' },
-    { id: 'maera',  kind: 'shop',  shopId: 'maera',         step: -1, x: 88, y: 14, name: 'Maeras Schenke', place: 'Händlerin' },
-    { id: 'f1',     kind: 'fight', enemy: 'taschendiebin',  step: 1, x: 86, y: 32, name: 'Gassenbande', place: 'Unterorten' },
-    { id: 'f2',     kind: 'fight', enemy: 'russwolf',       step: 2, x: 58, y: 30, name: 'Der Rußwolf', place: 'Nebelpfad' },
-    { id: 'f3',     kind: 'fight', enemy: 'tamsin',         step: 3, x: 70, y: 48, name: 'Tamsin', place: 'Unterorten' },
-    { id: 'ev2',    kind: 'event', eventId: 'wegkreuz',     step: 4, x: 49, y: 40, name: 'Am Wegkreuz', place: 'Kreuzung' },
-    { id: 'branna', kind: 'shop',  shopId: 'branna',        step: -2, x: 63, y: 63, name: 'Brannas Schmiede', place: 'Schmiedin' },
-    { id: 'f4',     kind: 'fight', enemy: 'jorina',         step: 5, x: 48, y: 20, name: 'Jorina', place: 'Nebelpfad' },
-    { id: 'f5',     kind: 'fight', enemy: 'rika',           step: 6, x: 25, y: 17, name: 'Rika Stahl', place: 'Knochenfeld' },
-    { id: 'f6',     kind: 'fight', enemy: 'edrik',          step: 7, x: 48, y: 84, name: 'Hauptmann Edrik', place: 'Stadttor' },
-    { id: 'f7',     kind: 'fight', enemy: 'graumann',       step: 8, x: 28, y: 67, name: 'Graumann', place: 'Krypta-Vorhalle' },
-    { id: 'boss',   kind: 'boss',  enemy: 'morhild',        step: 9, x: 12, y: 52, name: 'Morhild Aschgebein', place: 'Die Krypta' }
-  ];
+  var REGIONS = D.REGION_ORDER.map(function (id) { return D.REGIONS[id]; });
+  function curRegionCfg() {
+    var rid = App.ui.region || (App.run && App.run.region) || 'unterorten';
+    return D.REGIONS[rid] || D.REGIONS.unterorten;
+  }
+  function curMarks() { return curRegionCfg().marks || []; }
 
   var ICON = {
     event: '<svg viewBox="0 0 24 24"><path d="M12 3l8 9-8 9-8-9z" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="12" cy="12" r="2.2" fill="currentColor"/></svg>',
@@ -420,17 +408,15 @@
   };
 
   function markState(m) {
-    var r = App.run;
-    if (m.kind === 'shop') {
-      if (m.shopId === 'branna' && r.step < 3) return 'locked';
-      return 'open';
-    }
-    if (r.step > m.step) return 'done';
-    if (r.step === m.step) return 'next';
+    var r = App.run, reg = curRegionCfg(), stp = Gm.regionStep(r, reg.id);
+    if (m.kind === 'shop') return Gm.shopLocked(r, m.shopId) ? 'locked' : 'open';
+    if (stp > m.step) return 'done';
+    if (stp === m.step) return 'next';
     return 'locked';
   }
   function nextMark() {
-    var m = MARKS.filter(function (x) { return markState(x) === 'next'; })[0];
+    var ms = curMarks();
+    var m = ms.filter(function (x) { return markState(x) === 'next'; })[0] || ms[0];
     return m ? m.id : 'maera';
   }
 
@@ -438,11 +424,11 @@
     var cur = App.ui.region || 'unterorten';
     var h = '<div class="regbar">';
     REGIONS.forEach(function (g) {
-      var on = cur === g.id;
-      h += '<button class="regtab' + (on ? ' on' : '') + (g.open ? '' : ' locked') + '" data-act="region" data-id="' + g.id + '">';
+      var on = cur === g.id, open = Gm.regionUnlocked(App.run, g.id);
+      h += '<button class="regtab' + (on ? ' on' : '') + (open ? '' : ' locked') + '" data-act="region" data-id="' + g.id + '">';
       h += '<span class="rnum">' + g.num + '</span>';
-      h += '<span class="rtxt"><b>' + g.name + '</b><i>' + (g.open ? 'aktiv · spielbar' : 'gesperrt') + '</i></span>';
-      if (!g.open) h += '<span class="rlock">' + ICON.lock + '</span>';
+      h += '<span class="rtxt"><b>' + g.name + '</b><i>' + (open ? 'aktiv · spielbar' : 'gesperrt') + '</i></span>';
+      if (!open) h += '<span class="rlock">' + ICON.lock + '</span>';
       h += '</button>';
     });
     return h + '</div>';
@@ -492,10 +478,10 @@
   }
 
   function sMap() {
-    var curReg = REGIONS.filter(function (g) { return g.id === (App.ui.region || 'unterorten'); })[0] || REGIONS[0];
-    var h = '<div class="h-row"><h1>Hauptkarte</h1><span class="sub">Gebiet I: Unterorten & Umland · 8 Kämpfe, 2 Händler, 2 Ereignisse</span></div>';
+    var curReg = curRegionCfg(), isOpen = Gm.regionUnlocked(App.run, curReg.id);
+    var h = '<div class="h-row"><h1>Hauptkarte</h1><span class="sub">Gebiet ' + curReg.num + ': ' + esc(curReg.name) + ' · 8 Kämpfe, 2 Händler, 2 Ereignisse</span></div>';
     h += regionBar();
-    if (!curReg.open) {
+    if (!isOpen) {
       h += '<div class="map-layout"><div class="mapframe locked-reg">';
       h += '<div class="map-art" style="background-image:url(\'' + img(curReg.art) + '\')"></div>';
       h += '<div class="reg-lock-ovl"><div class="reg-lock-box">' + ICON.lock + '<h3>' + esc(curReg.name) + '</h3><p>' + esc(curReg.sub) + ' · Gesperrt</p></div></div>';
@@ -506,18 +492,18 @@
       return h;
     }
 
-    if (!App.ui.pin || !MARKS.some(function (x) { return x.id === App.ui.pin; })) App.ui.pin = nextMark();
-    var selM = MARKS.filter(function (x) { return x.id === App.ui.pin; })[0] || MARKS[0];
+    var ms = curMarks();
+    if (!App.ui.pin || !ms.some(function (x) { return x.id === App.ui.pin; })) App.ui.pin = nextMark();
+    var selM = ms.filter(function (x) { return x.id === App.ui.pin; })[0] || ms[0];
 
     h += '<div class="map-layout"><div class="mapframe">';
     h += '<div class="map-art" style="background-image:url(\'' + img(curReg.art) + '\')"></div>';
     // Gezeichneter Pfad durch die 10 Pfad-Stationen
     h += '<svg class="mapsvg" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">';
-    h += '<path class="road" d="M 71 11 Q 80 22, 86 32 Q 72 28, 58 30 Q 69 36, 70 48 Q 60 47, 49 40 Q 44 30, 48 20 Q 36 12, 25 17 Q 29 40, 48 84 Q 37 76, 28 67 Q 18 63, 12 52"/>';
-    h += '<path class="road side" d="M 71 11 Q 80 10, 88 14 M 49 40 Q 55 53, 63 63"/>';
+    h += '<path class="road" d="' + curReg.road + '"/>';
     h += '</svg>';
 
-    MARKS.forEach(function (m) {
+    ms.forEach(function (m) {
       var st = markState(m), isSel = m.id === selM.id;
       var badge = st === 'done' ? '<span class="mbadge done">' + ICON.check + '</span>' : (st === 'locked' ? '<span class="mbadge lock">' + ICON.lock + '</span>' : '');
       h += '<button class="mk k-' + m.kind + ' st-' + st + (isSel ? ' sel' : '') + '" style="left:' + m.x + '%;top:' + m.y + '%" data-act="pin" data-id="' + m.id + '">';
@@ -531,8 +517,9 @@
 
   /* ---------- Händler (Maera & Branna) ---------- */
   function sShop() {
-    var r = App.run, shopId = App.ui.shopId || 'maera';
-    if (!D.SHOPS[shopId]) shopId = 'maera';
+    var r = App.run, regCfg = curRegionCfg(), regShops = regCfg.shops || ['maera', 'branna'];
+    var shopId = App.ui.shopId || regShops[0];
+    if (!D.SHOPS[shopId] || regShops.indexOf(shopId) < 0) shopId = regShops[0];
     var sc = D.SHOPS[shopId];
     var wares = r.shops[shopId] || [];
     var stand = E.standing(r.deck, hero().facs);
@@ -547,7 +534,7 @@
       else if (srep <= -2) h += '<div class="shop-rep bad">Ruf feindlich: Preise +' + Math.round((pf - 1) * 100) + ' %</div>';
     }
     h += '<nav class="shop-switch" aria-label="Händler wählen">';
-    Object.keys(D.SHOPS).forEach(function (id) {
+    regShops.forEach(function (id) {
       var sh = D.SHOPS[id], locked = Gm.shopLocked(r, id), active = shopId === id;
       h += '<button class="btn shop-tab' + (active ? ' primary active' : '') + (locked ? ' locked' : '') + '" data-act="goshop" data-shop="' + esc(id) + '"' + (active ? ' aria-current="page"' : '') + (locked ? ' disabled' : '') + '>';
       if (locked) h += '<span class="shop-lock" aria-hidden="true">' + ICON.lock + '</span>';
@@ -1637,6 +1624,13 @@
         inner += '<button class="btn small' + (sp === x[0] ? ' primary' : '') + '" data-act="setspeed" data-v="' + x[0] + '">' + x[1] + '</button>';
       });
       inner += '</div></div>';
+      var curD = (App.meta.prefs && App.meta.prefs.difficulty) || 'normal';
+      inner += '<div class="set-row"><span>Schwierigkeit</span><div class="btn-row">';
+      ['leicht', 'normal', 'schwer'].forEach(function (dk) {
+        var df = D.DIFFICULTIES[dk];
+        inner += '<button class="btn small' + (curD === dk ? ' primary' : '') + '" data-act="setdiff" data-v="' + dk + '" title="' + esc(df.desc) + '">' + df.name + '</button>';
+      });
+      inner += '</div></div><p class="muted" style="margin:-6px 0 10px;font-size:.85em">' + esc(D.DIFFICULTIES[curD].desc) + '</p>';
       inner += '<div class="set-row"><span>Kampf-Effekte</span><div class="btn-row">';
       [['full', 'Voll'], ['reduced', 'Reduziert'], ['off', 'Aus']].forEach(function (x) {
         inner += '<button class="btn small' + (fxm === x[0] ? ' primary' : '') + '" data-act="setfx" data-v="' + x[0] + '">' + x[1] + '</button>';
@@ -1992,14 +1986,19 @@
 
   /* ---------- Kampf-Ablauf ---------- */
   function startCombat(fromMap) {
-    var r = App.run, en = Gm.enemyFor(r), h = hero();
+    var r = App.run;
+    if (App.ui.region && App.ui.region !== r.region && Gm.regionUnlocked(r, App.ui.region)) Gm.setRegion(r, App.ui.region);
+    var en = Gm.enemyFor(r), h = hero();
     var edeck = [], u = 1;
     Object.keys(en.deck).forEach(function (id) { for (var q = 0; q < en.deck[id]; q++) edeck.push({ uid: 'e' + (u++), id: id, lvl: 0 }); });
     var st = E.newCombat({
       seed: (r.seed * 131 + r.step * 29 + Date.now() % 997) | 0,
       playerName: r.name, playerHp: (D.START_HP || 25) + (r.startHpBonus || 0), playerWill: r.startWill, playerDeck: r.deck, pref: h.facs, talent: h.talent,
       enemyName: en.name, enemyHp: D.START_HP || 25, enemyDeck: edeck, aggr: en.aggr,
-      locKey: en.loc, locIdx: Gm.pickLocIdx(r, en.loc), extraWin: en.extraWin || null, specialRule: en.specialRule || null
+      locKey: en.loc, locIdx: Gm.pickLocIdx(r, en.loc), extraWin: en.extraWin || null, specialRule: en.specialRule || null,
+      difficulty: r.difficulty || (App.meta.prefs && App.meta.prefs.difficulty) || 'normal',
+      regionIdx: D.REGION_ORDER.indexOf(r.region || 'unterorten'),
+      elite: !!en.elite, boss: !!(Gm.currentStep(r) && Gm.currentStep(r).kind === 'boss')
     });
     App.combat = { state: st, enc: en, phase: 'p', step: 'main', react: null, sel: null, eqSel: null, tgtNeed: null, press: {}, blocks: {}, blkSel: null, incoming: [], msg: '', pvUid: null, busy: false };
     E.startTurn(st, 'p');
@@ -2275,6 +2274,7 @@
     if (act === 'rulepanel') { if (App.combat) { App.combat.ruleOpen = !App.combat.ruleOpen; App.combat.locOpen = false; render(); } return; }
     if (act === 'ruleclose') { if (App.combat) { App.combat.ruleOpen = false; render(); } return; }
     if (act === 'setspeed') { App.meta.prefs.speed = t.dataset.v; render(); return; }
+    if (act === 'setdiff') { App.meta.prefs = App.meta.prefs || {}; App.meta.prefs.difficulty = t.dataset.v; if (App.run) { App.run.difficulty = t.dataset.v; } render(); return; }
     if (act === 'setfx') { App.meta.prefs.fx = t.dataset.v; render(); return; }
     if (act === 'setautoadv') { App.meta.prefs.autoAdvance = t.dataset.v === '1'; render(); return; }
     if (act === 'setcolshadow') { App.meta.prefs.colShadow = t.dataset.v === '1'; render(); return; }
@@ -2315,7 +2315,7 @@
       App.ui.region = 'unterorten'; App.ui.pin = 'ev1'; App.screen = 'map';
       render(); return;
     }
-    if (act === 'region') { App.ui.region = t.dataset.id; render(); return; }
+    if (act === 'region') { var rid = t.dataset.id; App.ui.region = rid; if (Gm.regionUnlocked(App.run, rid)) { Gm.setRegion(App.run, rid); App.ui.pin = nextMark(); } render(); return; }
     if (act === 'pin') { App.ui.pin = t.dataset.id; render(); return; }
     if (act === 'goshop') {
       if (Gm.shopLocked(App.run, t.dataset.shop || 'maera')) return;
@@ -2477,6 +2477,7 @@
       var snapA = FX() ? FX().snapshot(st) : null;
       if (c.step !== 'atk') return;
       c.press = {}; clearSel(c);
+      E.aiReact(st, 'e', { atkUids: list });
       E.resolveAttack(st, 'p', list, E.aiChooseBlocks(st, 'e', list));
       c.step = 'main2'; st.phase = 'main2';
       render();

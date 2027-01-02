@@ -14,14 +14,17 @@
   function mk(run, id, lvl) { return { uid: 'c' + (run.uidn++), id: id, lvl: lvl || 0 }; }
   Gm.mkCard = mk;
 
-  Gm.newRun = function (heroId, name, meta, seed) {
+  Gm.newRun = function (heroId, name, meta, seed, difficulty) {
     var h = D.HEROES[heroId] || D.HEROES.nebelwanderer;
     var run = {
       heroId: h.id, name: name || 'Namenlos', seed: seed || 1, rs: seed || 1, uidn: 1,
       gold: D.START_GOLD + (meta.gold || 0),
       hp: D.START_HP || 25,
       startWill: h.startWill || 3,
-      deck: [], step: 0, shops: {}, reward: null, result: null,
+      deck: [], region: 'unterorten', unlockedRegions: ['unterorten'],
+      regionSteps: { unterorten: 0, duesterwald: 0, kreuzung: 0, aschenstadt: 0 },
+      step: 0, shops: {}, reward: null, result: null, flags: {},
+      difficulty: difficulty || (meta && meta.prefs && meta.prefs.difficulty) || 'normal',
       fights: [], eventsDone: {}, lastLoc: {}, metaDone: false, metaText: ''
     };
     run.rand = E.rng(run.seed);
@@ -34,12 +37,38 @@
     Object.keys(h.deck).forEach(function (id) { for (var i = 0; i < h.deck[id]; i++) run.deck.push(mk(run, id)); });
     (meta.cards || []).forEach(function (id) { if (C[id]) run.deck.push(mk(run, id)); });
     if (P && meta) P.startCards(meta).forEach(function (id) { if (C[id]) run.deck.push(mk(run, id)); });
-    run.shops.maera = Gm.makeShop(run, 'maera');
-    run.shops.branna = Gm.makeShop(run, 'branna');
+    Object.keys(D.SHOPS).forEach(function (sid) { run.shops[sid] = Gm.makeShop(run, sid); });
     return run;
   };
-  Gm.restore = function (run, meta) { run.rand = E.rng((run.rs || 1) + (run.uidn || 1) * 7919); if (meta) run._meta = meta; return run; };
+  Gm.restore = function (run, meta) {
+    run.rand = E.rng((run.rs || 1) + (run.uidn || 1) * 7919);
+    if (meta) run._meta = meta;
+    if (!run.region) run.region = 'unterorten';
+    if (!run.unlockedRegions) run.unlockedRegions = ['unterorten'];
+    if (!run.regionSteps) run.regionSteps = { unterorten: run.step || 0, duesterwald: 0, kreuzung: 0, aschenstadt: 0 };
+    if (!run.flags) run.flags = {};
+    Object.keys(D.SHOPS).forEach(function (sid) { if (!run.shops[sid]) run.shops[sid] = Gm.makeShop(run, sid); });
+    return run;
+  };
   Gm.minDeck = function (run) { var P = PR(), m = profMeta(run); return (P && m) ? P.minDeck(m) : 20; };
+  Gm.regionUnlocked = function (run, regId) {
+    if (regId === 'unterorten') return true;
+    return !!(run && run.unlockedRegions && run.unlockedRegions.indexOf(regId) >= 0);
+  };
+  Gm.regionStep = function (run, regId) {
+    var rid = regId || (run && run.region) || 'unterorten';
+    if (!run) return 0;
+    if (rid === (run.region || 'unterorten')) return run.step || 0;
+    return (run.regionSteps && run.regionSteps[rid]) || 0;
+  };
+  Gm.setRegion = function (run, regId) {
+    if (!D.REGIONS[regId] || !Gm.regionUnlocked(run, regId)) return false;
+    if (!run.regionSteps) run.regionSteps = { unterorten: run.step || 0, duesterwald: 0, kreuzung: 0, aschenstadt: 0 };
+    run.regionSteps[run.region || 'unterorten'] = run.step || 0;
+    run.region = regId;
+    run.step = run.regionSteps[regId] || 0;
+    return true;
+  };
 
   function weighted(run, ids, wfn) {
     var tot = 0; ids.forEach(function (id) { tot += wfn(id); });
@@ -80,7 +109,10 @@
   Gm.sellPrice = function (inst) { return Math.max(1, Math.floor(Gm.price(inst.id) / 2)) + (inst.lvl ? 2 : 0); };
   Gm.shopLocked = function (run, shopId) {
     var s = D.SHOPS[shopId];
-    return !s || (s.unlockStep != null && run.step < s.unlockStep);
+    if (!s) return true;
+    if (s.region && !Gm.regionUnlocked(run, s.region)) return true;
+    var stp = s.region ? Gm.regionStep(run, s.region) : run.step;
+    return s.unlockStep != null && stp < s.unlockStep;
   };
   Gm.upgradeCount = function (run) {
     if (!run) return 0;
@@ -124,7 +156,11 @@
     run.gold -= p; c.lvl = 1; run.upgrades = count + 1; return { ok: true, price: p };
   };
 
-  Gm.currentStep = function (run) { return D.STEPS[run.step] || null; };
+  Gm.regionStepsList = function (run) {
+    var reg = D.REGIONS[(run && run.region) || 'unterorten'] || D.REGIONS.unterorten;
+    return reg.steps || D.STEPS;
+  };
+  Gm.currentStep = function (run) { return Gm.regionStepsList(run)[run.step] || null; };
   Gm.enemyFor = function (run) {
     var s = Gm.currentStep(run); if (!s || !s.enemy) return null;
     return D.ENEMIES[s.enemy];
@@ -153,7 +189,28 @@
       if (choiceId === 'schmiede') { run.deck.push(mk(run, 'glutring')); run.gold += 6; }
       if (choiceId === 'tempel') { run.deck.push(mk(run, 'geweihtes_licht')); run.deck.push(mk(run, 'brot_dach')); run.gold += 6; }
       if (choiceId === 'pakt') { run.deck.push(mk(run, 'hauch_verfalls')); run.gold += 12; }
+    } else if (eventId === 'hildes_baum') {
+      if (choiceId === 'fahrende') { run.deck.push(mk(run, 'windlaeufer')); run.deck.push(mk(run, 'rueckenwind')); run.gold += 8; run.flags.fahrendeGunst = true; }
+      if (choiceId === 'nebel') { run.deck.push(mk(run, 'nebel_wind')); run.gold += 6; run.flags.waldPakt = true; }
+      if (choiceId === 'gold') { run.gold += 16; }
+    } else if (eventId === 'vergessene_kapelle') {
+      if (choiceId === 'morwen_quest') { run.deck.push(mk(run, 'held_morwen')); run.flags.kultSpur = true; }
+      if (choiceId === 'kult_schwur') { run.deck.push(mk(run, 'blutdiener_kult')); run.deck.push(mk(run, 'blutschwur')); run.gold += 10; run.flags.kultZeichen = true; }
+    } else if (eventId === 'wilder_wal_ev') {
+      if (choiceId === 'gilde_deal') { run.deck.push(mk(run, 'handelsvertrag')); run.deck.push(mk(run, 'kontorwaechter')); run.gold += 10; run.flags.gildeSiegel = true; }
+      if (choiceId === 'schmuggler_deal') { run.deck.push(mk(run, 'schmuggler_vertrag')); run.gold += 14; }
+    } else if (eventId === 'schmuggelkahn') {
+      if (choiceId === 'kael_quest') { run.deck.push(mk(run, 'held_kael')); run.gold += 8; }
+      if (choiceId === 'fenwick_quest') { run.deck.push(mk(run, 'held_fenwick')); run.gold += 8; run.flags.kultSpur = true; }
+    } else if (eventId === 'ratskammer_ev') {
+      if (choiceId === 'wache_bund') { run.deck.push(mk(run, 'zoll_sold')); run.deck.push(mk(run, 'aschenkrone_eq')); run.gold += 12 + (run.flags && run.flags.gildeSiegel ? 6 : 0); }
+      if (choiceId === 'glocke_bund') { run.deck.push(mk(run, 'glocken_rueckhalt')); run.deck.push(mk(run, 'silberbrust')); run.gold += 12 + (run.flags && run.flags.kultSpur ? 6 : 0); }
+    } else if (eventId === 'katakomben_ev') {
+      if (choiceId === 'varus_quest') { run.deck.push(mk(run, 'held_varus')); }
+      if (choiceId === 'blut_relikt') { run.deck.push(mk(run, 'blut_verderbnis')); run.deck.push(mk(run, 'blutkutte')); run.gold += 15; }
     }
+    if (!run.flags) run.flags = {};
+    if (eventId === 'wolf_am_pfad') run.flags.wolfChoice = choiceId;
     var cur = Gm.currentStep(run);
     if (cur && cur.kind === 'event' && cur.eventId === eventId) run.step++;
     return ch;
@@ -163,18 +220,32 @@
     var en = Gm.enemyFor(run), s = Gm.currentStep(run);
     run.gold += en.gold; run.fights.push(en.id);
     var last = s.kind === 'boss';
-    if (last) { run.result = 'win'; run.reward = Gm.draftOffer(run, 3, { 1: 0, 2: 3, 3: 4, 4: 2 }); }
-    else {
-      var w = run.fights.length <= 2 ? { 1: 5, 2: 3, 3: 0.7, 4: 0.1 } : { 1: 2, 2: 4, 3: 2.5, 4: 0.6 };
-      run.reward = Gm.draftOffer(run, 3, w);
+    var regId = run.region || 'unterorten';
+    var rIdx = D.REGION_ORDER.indexOf(regId);
+    var nextReg = rIdx >= 0 && rIdx + 1 < D.REGION_ORDER.length ? D.REGION_ORDER[rIdx + 1] : null;
+    var regionCfg = D.REGIONS[regId] || D.REGIONS.unterorten;
+    var shopBias = D.SHOPS[regionCfg.shops[0]];
+    if (last) {
+      if (nextReg) {
+        if (!run.unlockedRegions) run.unlockedRegions = ['unterorten'];
+        if (run.unlockedRegions.indexOf(nextReg) < 0) run.unlockedRegions.push(nextReg);
+      } else {
+        run.result = 'win';
+      }
+      run.reward = Gm.draftOffer(run, 3, { 1: 0, 2: 2.5, 3: 4, 4: 2.5 }, shopBias);
+    } else if (en.elite) {
+      run.reward = Gm.draftOffer(run, 3, { 1: 0, 2: 2, 3: 4.5, 4: 1.8 }, shopBias);
+    } else {
+      var w = run.step <= 3 ? { 1: 5, 2: 3, 3: 0.8, 4: 0.1 } : { 1: 2, 2: 4, 3: 2.5, 4: 0.6 };
+      run.reward = Gm.draftOffer(run, 3, w, shopBias);
     }
-    // Händler-Angebot nach halbem Pfad auffrischen
-    if (run.fights.length === 4) {
-      run.shops.maera = Gm.makeShop(run, 'maera');
-      run.shops.branna = Gm.makeShop(run, 'branna');
+    if (run.step === 5) {
+      regionCfg.shops.forEach(function (sid) { run.shops[sid] = Gm.makeShop(run, sid); });
     }
     run.step++;
-    return { gold: en.gold, last: last };
+    if (!run.regionSteps) run.regionSteps = { unterorten: 0, duesterwald: 0, kreuzung: 0, aschenstadt: 0 };
+    run.regionSteps[regId] = run.step;
+    return { gold: en.gold, last: last, unlocked: last ? nextReg : null };
   };
   Gm.pickReward = function (run, id) { if (id) run.deck.push(mk(run, id)); run.reward = null; };
   Gm.loseFight = function (run) { run.result = 'lose'; run.reward = null; };
@@ -200,8 +271,8 @@
   };
 
   /* Für Tests: kompletter Lauf mit Bot */
-  Gm.simRun = function (heroId, seed) {
-    var meta = Gm.newMeta(), run = Gm.newRun(heroId, 'Bot', meta, seed), res = { fights: [], result: null };
+  Gm.simRun = function (heroId, seed, difficulty) {
+    var meta = Gm.newMeta(), run = Gm.newRun(heroId, 'Bot', meta, seed, difficulty), res = { fights: [], result: null };
     var h = D.HEROES[heroId];
     function visitShop(shopId) {
       var guard = 0;
@@ -218,7 +289,8 @@
       for (var q = 0; q < cand.length; q++) { if (D.SHOPS[shopId].smith && run.gold >= Gm.upCost(cand[q], run)) Gm.upgrade(run, cand[q].uid, shopId); }
     }
     visitShop('maera');
-    while (run.step < D.STEPS.length && !run.result) {
+    var stepsList = Gm.regionStepsList(run);
+    while (run.step < stepsList.length && !run.result) {
       var step = Gm.currentStep(run);
       if (step.kind === 'event') {
         var ev = D.EVENTS[step.eventId];
@@ -233,7 +305,8 @@
         seed: seed * 97 + run.step * 13 + 7,
         playerName: run.name, playerHp: run.hp, playerWill: run.startWill, playerDeck: run.deck, pref: h.facs, talent: h.talent,
         enemyName: en.name, enemyHp: en.hp, enemyDeck: edeck, aggr: en.aggr,
-        locKey: en.loc, locIdx: Gm.pickLocIdx(run, en.loc), extraWin: en.extraWin || null, specialRule: en.specialRule || null
+        locKey: en.loc, locIdx: Gm.pickLocIdx(run, en.loc), extraWin: en.extraWin || null, specialRule: en.specialRule || null,
+        difficulty: run.difficulty || 'normal', regionIdx: D.REGION_ORDER.indexOf(run.region || 'unterorten'), elite: !!en.elite, boss: step.kind === 'boss'
       });
       res.fights.push({ enemy: en.id, r: c.result, t: c.turn, hp: c.hp });
       if (c.result === 'win') {
@@ -249,7 +322,7 @@
         Gm.loseFight(run);
       }
     }
-    res.result = run.result;
+    res.result = run.result || (run.step >= stepsList.length ? 'win' : 'lose');
     return res;
   };
 

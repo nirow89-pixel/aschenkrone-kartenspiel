@@ -96,3 +96,27 @@ Stand: 1. Januar 2027 (umgesetzt in der spielbaren Vollversion).
 - **Stufe 4 · Gebein:** +4/−3, verliert Verfall-Wiederkehr. Weiterer Verfall = **Zerfall** (Karte geht auf den Ablagestapel des Besitzers, Kontrolleur verliert 1 Leben).
 - **Aufhalten:** Einmal pro Zug kann der Kontrolleur 1 Asche zahlen, um den automatischen Grabsold-Verfall einer eigenen Wesen auszusetzen.
 - **Seelenbann (Stärke 4):** Übernimmt einen gegnerischen erwachsenen Menschen (Druck ≤ 3, Verfall 0) für 1 Zug (Stufe I), vertiefbar im nächsten Zug für 1 Asche auf Stufe II (+1/−1, 1 weiterer Zug, Bildwechsel).
+
+---
+
+## Erweiterung (BP-11 Meilenstein 3): Neue Fraktionen, Gebiete I–IV, Kombos & Schwierigkeitsgrade
+
+### 1. Drei neue Fraktionen & 6 neue Schlüsselwörter
+- **Fahrende** (*Luft*): **Vorzeichen** (zieht 1 Karte beim Ausspielen; bei 5+ Handkarten +1/+0 bis Zugende) & **Weglos** (ignoriert nachteilige Ortswirkungen und verliert durch Reihenwechsel keinen Angriff). Ausrüstungs-Set: `fahrende_wind` (*Windläufer-Gespann*).
+- **Gilde & Zahlhaus** (*Stahl*): **Vertrag** (ab der 2. ausgespielten Karte im Zug: ziehe 1 Karte) & **Pfand** (sofort +2 Asche, zu Beginn des nächsten Zuges −1 Asche Zins, sonst −2 Leben). Ausrüstungs-Set: `gilde_messing` (*Kontor-Messing*).
+- **Gütige Hände** (*Blut*, verborgener Kult): **Hingabe** (Blutopfer beim Ausspielen: −2 eigenes Leben für starke Effekte/Werte) & **Unterwandert** (heimlicher Kultist: beim Tod +2 eigenes Leben und +1 Korruption für den Gegner). Ausrüstungs-Set: `kult_blut` (*Blutkreis-Ornat*). Der Kult wirkt als schleichende Bedrohung über die Gebiete II–IV bis zum Katakomben-Finale unter Mutter Vaelis.
+
+### 2. Vier spielbare Gebiete (I → IV)
+- **I Unterorten & Umland:** Maera, Branna (Schmiedin), Boss *Morhild Aschgebein* (*Knochenruf*).
+- **II Düsterwald:** Yara (Kräuterkundige), Brannoc (Schmied), Ereignisse *Hildes Baum* & *Vergessene Kapelle*, Elite *Die Glashexe*, Kult-Spur *Verborgener Kreis*, Boss *Hella, die Waldhexe* (*Nebelspiegel*).
+- **III Kreuzung (Berum):** Fenwick (Hafenkrämer), Pell (Schmied), Ereignisse *Zum Wilden Wal* & *Schmuggelkahn*, Elite *Kael Morrow*, Kult-Spur *Unterwanderte Loge*, Boss *Vater Lothar Brem* (*Zins & Pfand*).
+- **IV Aschenstadt:** Kassian (Schmied), Vessa (Rote Tür), Ereignisse *Ratskammer* & *Katakomben-Einstieg*, Stadtmächte (*Haus Vael / Aschenwacht*, *Gilde / Markt-Syndikat*, *Vessa / Rote Tür*, *Eld / Stille Glocke*, Elite *Ser Dorian Faulk*, *Burgvogt Harn*) sowie Kult-Finale (*Die Spiegelnde*, Boss *Mutter Vaelis* mit *Blutkreis*).
+
+### 3. Zwei-Fraktionen-Kombos & Seltene Helden
+- 6 Kombo-Karten (`grabesschuld`, `zoll_sold`, `glocken_rueckhalt`, `nebel_wind`, `schmuggler_vertrag`, `blut_verderbnis`) mit Bonus-Effekten bei passender Zweitfraktion.
+- 4 seltene benannte Helden (`rar: 4`: *Morwen Nachtweyd*, *Kael Morrow*, *Fenwick*, *Priester Varus*) über Nebenquests/Ereignisketten.
+
+### 4. Schwierigkeitsgrade & kluge Gegner-KI (immer 25 Leben)
+- **Leicht:** Klassische Gegner-KI, keine Startboni.
+- **Normal (Standard):** Kluge KI (Reihenwechsel, Blocker-Zurückhalten bei Gegenangriffsdrohung, Werttausche inkl. Vorgriff/Siechtum/Element-Reaktionen, Ortswirkungen, schnelle Zauber im Reaktionsfenster, gezielter Lethal-Fokus) + 1 Gegner-Startkarte ab Gebiet II / Elite / Boss (ab Gebiet III 1. Karte −1 Asche).
+- **Schwer:** Schärfste KI, immer +1 Gegner-Startkarte & 1. Karte −1 Asche; ab Gebiet II / Elite / Boss zusätzlich +1 Start-Asche in Runde 1. Leben bleibt in allen Stufen unverändert bei 25.

@@ -510,8 +510,7 @@ button { color: inherit; }
 .card.sm { height: 126px; }
 .card.lg { height: auto; }
 
-/* =====================================================================
-   Überarbeitung nach Feedback: Kartenränder, Fenster, Hauptkarte, Händler
+/* ==============================================================   Überarbeitung nach Feedback: Kartenränder, Fenster, Hauptkarte, Händler
    Stil B „Asche und Schiefer“
    ===================================================================== */
 :root {
@@ -607,8 +606,7 @@ h1, h2, h3, .btn, button.btn, .nav-btn { font-family: Cinzel, Georgia, serif; }
 /* Chips */
 .chip { border-radius: 2px; background: rgba(0,0,0,.25); padding: 1px 7px; }
 
-/* =====================================================================
-   Spielkarten
+/* ==============================================================   Spielkarten
    ===================================================================== */
 .card {
   --fc: var(--neutral);
@@ -818,8 +816,7 @@ h1, h2, h3, .btn, button.btn, .nav-btn { font-family: Cinzel, Georgia, serif; }
 .card.asg { box-shadow: 0 0 0 2px #70b890, 0 0 12px rgba(112,184,144,.5); }
 .hand .card.sel { outline: none; transform: translateY(-9px); }
 
-/* =====================================================================
-   Menü
+/* ==============================================================   Menü
    ===================================================================== */
 .menu-title h1 { font-family: Cinzel, Georgia, serif; color: #dcc9a2; text-shadow: 0 2px 0 #000, 0 0 24px rgba(201,166,107,.25); }
 .menu-title img { border: 1px solid var(--gold-dim); box-shadow: 0 0 0 3px #0b0c10, 0 0 0 4px rgba(201,166,107,.4), 0 8px 20px #000; }
@@ -829,8 +826,7 @@ h1, h2, h3, .btn, button.btn, .nav-btn { font-family: Cinzel, Georgia, serif; }
 .origin b { color: #dcc9a2; }
 .namefield { border-color: #55524b; background: #0c0d11; box-shadow: inset 0 1px 3px #000; }
 
-/* =====================================================================
-   Hauptkarte
+/* ==============================================================   Hauptkarte
    ===================================================================== */
 .regbar {
   position: relative; display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px;
@@ -967,8 +963,7 @@ h1, h2, h3, .btn, button.btn, .nav-btn { font-family: Cinzel, Georgia, serif; }
 .dsub { font-family: Cinzel, Georgia, serif; font-weight: 600; font-size: 11px; letter-spacing: .2em; text-transform: uppercase; color: #cdb98f; margin: 0 0 4px; text-align: center; }
 .steps li.now { background: linear-gradient(90deg, rgba(200,122,74,.18), transparent); border-left: 2px solid var(--ember); }
 
-/* =====================================================================
-   Händler (kompakt)
+/* ==============================================================   Händler (kompakt)
    ===================================================================== */
 .shop-head { grid-template-columns: 64px 1fr auto; margin-bottom: 10px; padding: 8px 12px; position: relative;
   background: linear-gradient(180deg, #16181f, #101218); border: 1px solid #4a4740;
@@ -996,8 +991,7 @@ h1, h2, h3, .btn, button.btn, .nav-btn { font-family: Cinzel, Georgia, serif; }
 .shopdeck .decklist { display: grid; grid-template-columns: repeat(5, 1fr); gap: 7px 5px; justify-items: center; max-height: none; overflow: visible; padding: 2px 0 4px; }
 .shopback { justify-content: flex-end; }
 
-/* =====================================================================
-   Ereignis, Belohnung, Pfadende, Modals
+/* ==============================================================   Ereignis, Belohnung, Pfadende, Modals
    ===================================================================== */
 .event-art, .end-art, .side-art { border: 1px solid #07080a; box-shadow: 0 0 0 1px rgba(201,166,107,.45), 0 6px 16px rgba(0,0,0,.5); }
 .choice {
@@ -1019,8 +1013,7 @@ h1, h2, h3, .btn, button.btn, .nav-btn { font-family: Cinzel, Georgia, serif; }
 .stat { background: linear-gradient(180deg, #1c1f27, #131519); border-color: #4a4740; box-shadow: inset 0 0 0 1px #07080a; }
 .decklist .card { margin-bottom: 0; }
 
-/* =====================================================================
-   Kampf
+/* ==============================================================   Kampf
    ===================================================================== */
 .hud { background: linear-gradient(180deg, #171920, #101218); border: 1px solid #4a4740; box-shadow: inset 0 0 0 1px #07080a, inset 0 0 0 2px rgba(185,177,163,.12); }
 .hud > img { border: 1px solid var(--gold-dim); box-shadow: 0 0 0 1px #07080a; }
@@ -2734,3 +2727,8 @@ body:not(.is-combat) .card.sm .kwline {
 .lvl-modal { align-items: center; padding-top: 12px; }
 body:has(.lvl-modal) .prof-toasts { display: none; }
 @media (max-width: 720px) { .prof-toasts { left: 12px; right: 12px; max-width: none; } }
+/* Neue Fraktionen (BP-11): Fahrende (Luft), Gilde & Zahlhaus (Stahl), Gütige Hände (Blut-Kult) */
+.f-fahrende{--fc:#c79b57}.f-gilde{--fc:#bfa460}.f-kult{--fc:#9e3a48}
+.chip.f-fahrende{border-color:rgba(199,155,87,.55);color:#e4c58f}
+.chip.f-gilde{border-color:rgba(191,164,96,.55);color:#e3d29b}
+.chip.f-kult{border-color:rgba(158,58,72,.65);color:#e29aa4}

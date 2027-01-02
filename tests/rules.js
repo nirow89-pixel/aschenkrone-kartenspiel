@@ -359,7 +359,7 @@ ok(bad === 0, '400 Zufallskämpfe ohne NaN/Timeout (bad=' + bad + ')');
 
 // BP-11 Meilenstein 2: Boss-Regel, Reihen-Synergien, Element-Reaktionen, Ausrüstungs-Sets
 (function () {
-  var stB = E.newCombat({ seed: 21, playerDeck: mkDeck(['reisender','reisender','reisender','reisender','reisender']), enemyDeck: mkDeck(['gruftzombie','gruftzombie','gruftzombie','gruftzombie','gruftzombie']), specialRule: D.ENEMIES.morhild.specialRule });
+  var stB = E.newCombat({ seed: 21, playerDeck: mkDeck(['reisender','reisender','reisender','reisender','reisender']), enemyDeck: mkDeck(['gruftzombie','gruftzombie','gruftzombie','gruftzombie','gruftzombie','gruftzombie']), specialRule: D.ENEMIES.morhild.specialRule });
   stB.e.board = []; stB.e.discard = [{ uid: 'dz1', id: 'gruftzombie', lvl: 0 }];
   stB.turn = 3;
   E.startTurn(stB, 'e');
@@ -464,6 +464,99 @@ ok(bad === 0, '400 Zufallskämpfe ohne NaN/Timeout (bad=' + bad + ')');
   P.addXp(meta, 5000);
   ok(p.level === P.MAX_LEVEL && p.xp === 0, 'Profil: Höchststufe 10');
   ok(P.setTitle(meta, 'veteran') === (p.titles.indexOf('veteran') >= 0), 'Profil: nur erhaltene Titel aktivierbar');
+/* === 13. Neue Fraktionen, Schlüsselwörter, Kombos & Gebiete I–IV (BP-11) === */
+(function () {
+  var G = global.AKGAME;
+  function mkD(ids) { return ids.map(function (id, n) { return { id: id, uid: 't' + n + '_' + id }; }); }
+  ok(D.FACTIONS.fahrende && D.FACTIONS.gilde && D.FACTIONS.kult, '3 neue Fraktionen vorhanden');
+  ok(D.FACTIONS.kult.elem === 'Blut' && /Blut-Kult/.test(D.FACTIONS.kult.desc), 'Gütige Hände als Blut-Kult angelegt');
+  ok(D.REGION_ORDER.length === 4, '4 Gebiete in REGION_ORDER');
+  D.REGION_ORDER.forEach(function (rid) {
+    var reg = D.REGIONS[rid];
+    ok(reg && reg.steps.length === 10 && reg.shops.length === 2, 'Gebiet ' + rid + ' hat 10 Schritte & 2 Händler');
+  });
+
+  // Vorzeichen (Fahrende): zieht 1 Karte
+  var st = E.newCombat({ playerDeck: mkD(['reisender', 'reisender', 'reisender', 'reisender', 'reisender', 'reisender', 'reisender', 'reisender']), enemyDeck: mkD(['reisender', 'reisender']), seed: 501 });
+  E.startTurn(st, 'p');
+  st.p.ash = 6;
+  var vm = { id: 'held_morwen', uid: 'vm_test' }; st.p.hand.push(vm);
+  var hBefore = st.p.hand.length;
+  E.playCard(st, 'p', vm.uid);
+  ok(st.p.hand.length >= hBefore, 'Vorzeichen zieht 1 Karte (Hand >= vorher)');
+
+  // Weglos (Fahrende): kann nach Positionswechsel noch angreifen
+  var stW = E.newCombat({ playerDeck: mkD(['windlaeufer', 'reisender']), enemyDeck: mkD(['reisender']), seed: 502 });
+  E.startTurn(stW, 'p'); stW.p.ash = 5;
+  var wlC = { id: 'windlaeufer', uid: 'wl_test' }; stW.p.hand.push(wlC);
+  E.playCard(stW, 'p', wlC.uid, null, 'back');
+  var wl = stW.p.board.filter(function (u) { return u.uid === 'wl_test'; })[0];
+  wl.fresh = false;
+  E.moveRow(stW, 'p', wl.uid);
+  ok(E.rowAllowsAttack(stW, 'p', wl), 'Weglos erlaubt Angriff trotz Reihenwechsel');
+
+  // Pfand & Vertrag (Gilde)
+  var stG = E.newCombat({ playerDeck: mkD(['pfandleiher', 'schuldschein_bote', 'reisender', 'reisender']), enemyDeck: mkD(['reisender']), seed: 503 });
+  E.startTurn(stG, 'p'); stG.p.ash = 5;
+  var pf = { id: 'pfandleiher', uid: 'pf_test' }; stG.p.hand.push(pf);
+  var ashBefore = stG.p.ash;
+  E.playCard(stG, 'p', pf.uid);
+  ok(stG.p.ash === ashBefore - D.CARDS.pfandleiher.cost + 2 && stG.p.pfandDue === 1, 'Pfand gibt sofort +2 Asche & merkt 1 Zins');
+
+  // Hingabe & Unterwandert (Gütige Hände Kult)
+  var stK = E.newCombat({ playerDeck: mkD(['stiller_helfer', 'blutdiener_kult', 'reisender']), enemyDeck: mkD(['reisender']), seed: 504 });
+  E.startTurn(stK, 'p'); stK.p.ash = 6;
+  var bd = { id: 'blutdiener_kult', uid: 'bd_test' }; stK.p.hand.push(bd);
+  var hpBefore = stK.p.hp;
+  E.playCard(stK, 'p', bd.uid);
+  ok(stK.p.hp === hpBefore - 2, 'Hingabe kostet 2 eigenes Leben beim Ausspielen');
+  var sh = { id: 'stiller_helfer', uid: 'sh_test' }; stK.p.hand.push(sh);
+  E.playCard(stK, 'p', sh.uid);
+  var hpPreDeath = stK.p.hp, corrPre = stK.e.corr;
+  E.startTurn(stK, 'e'); stK.phase = 'main'; stK.e.ash = 5; var spKill = { id: 'aderlass', uid: 'gk_test' }; stK.e.hand.push(spKill); E.playCard(stK, 'e', 'gk_test', 'sh_test');
+  ok(stK.p.hp === hpPreDeath + 2 && stK.e.corr === corrPre + 1, 'Unterwandert heilt +2 Leben und gibt +1 Korruption bei Tod');
+
+  // Kombo-Karten & Seltene Helden
+  ['grabesschuld', 'zoll_sold', 'glocken_rueckhalt', 'nebel_wind', 'schmuggler_vertrag', 'blut_verderbnis'].forEach(function (cid) {
+    ok(D.CARDS[cid] && D.CARDS[cid].comboFacs && D.CARDS[cid].comboFacs.length === 2, 'Kombo-Karte ' + cid + ' vorhanden');
+  });
+  ['held_morwen', 'held_kael', 'held_fenwick', 'held_varus'].forEach(function (cid) {
+    ok(D.CARDS[cid] && D.CARDS[cid].rar === 4, 'Seltener Held ' + cid + ' (rar 4) vorhanden');
+  });
+
+  // Gebietsfreischaltung I -> II -> III -> IV & Ereignisketten
+  var run = G.newRun('vael', {}, 901);
+  ok(G.regionUnlocked(run, 'unterorten') && !G.regionUnlocked(run, 'duesterwald'), 'Initial nur Gebiet I frei');
+  run.step = 9;
+  var win1 = G.winFight(run);
+  ok(win1.unlocked === 'duesterwald' && G.regionUnlocked(run, 'duesterwald'), 'Sieg über Morhild schaltet Gebiet II (Düsterwald) frei');
+  ok(G.setRegion(run, 'duesterwald') && run.region === 'duesterwald', 'Wechsel nach Düsterwald funktioniert');
+  G.applyEvent(run, 'vergessene_kapelle', 'morwen_quest');
+  ok(run.flags.kultSpur && run.deck.some(function (c) { return c.id === 'held_morwen'; }), 'Nebenquest vergibt Heldenkarte & setzt Kult-Spur');
+  run.step = 9;
+  var win2 = G.winFight(run);
+  ok(win2.unlocked === 'kreuzung' && G.regionUnlocked(run, 'kreuzung'), 'Sieg über Hella schaltet Gebiet III (Kreuzung/Berum) frei');
+  G.setRegion(run, 'kreuzung');
+  run.step = 9;
+  var win3 = G.winFight(run);
+  ok(win3.unlocked === 'aschenstadt' && G.regionUnlocked(run, 'aschenstadt'), 'Sieg über Lothar Brem schaltet Gebiet IV (Aschenstadt) frei');
+  G.setRegion(run, 'aschenstadt');
+  run.step = 9;
+  var win4 = G.winFight(run);
+  ok(win4.last && run.result === 'win', 'Sieg über Mutter Vaelis beendet den Gesamtlauf siegreich');
+})();
+
+/* === 14. Schwierigkeitsgrade & KI-Reaktion === */
+(function () {
+  ok(D.DIFFICULTIES && D.DIFFICULTIES.leicht && D.DIFFICULTIES.normal && D.DIFFICULTIES.schwer, '3 Schwierigkeitsgrade definiert');
+  var mk6 = function () { return ['reisender','reisender','reisender','reisender','reisender','reisender','reisender'].map(function (id, i) { return { uid: 'd' + i, id: id, lvl: 0 }; }); };
+  var stL = E.newCombat({ playerDeck: mk6(), enemyDeck: mk6(), difficulty: 'leicht', seed: 11 });
+  var stN = E.newCombat({ playerDeck: mk6(), enemyDeck: mk6(), difficulty: 'normal', seed: 11 });
+  var stS = E.newCombat({ playerDeck: mk6(), enemyDeck: mk6(), difficulty: 'schwer', seed: 11 });
+  ok(stL.e.hp === 25 && stN.e.hp === 25 && stS.e.hp === 25, 'Alle Schwierigkeitsgrade starten mit genau 25 Leben');
+  ok(stL.e.hand.length === 4 && stN.e.hand.length === 5 && stS.e.hand.length === 5, 'Normal/Schwer geben Gegner +1 Startkarte statt HP');
+  E.startTurn(stS, 'p'); E.startTurn(stS, 'e');
+  ok(stS.e.ash === 2, 'Schwer gibt Gegner +1 Start-Asche in Runde 1');
 })();
 
 console.log('Regeltests:', pass, 'OK,', fail, 'FAIL');

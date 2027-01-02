@@ -10,6 +10,9 @@
     tempel:   { id: 'tempel',   name: 'Stille Glocke',      elem: 'Licht',      color: '#c4cad6', mech: 'Stille & Reinigung',   desc: 'Heilung, Schutz und Läuterung: verhindert Zeichen und reinigt Verfall sowie Korruption.' },
     nekro:    { id: 'nekro',    name: 'Nekromanten',        elem: 'Verderbnis', color: '#6ca87a', mech: 'Verfall & Seelenbann', desc: 'Untote, Wiederkehr, Soldaten-Verfall (Stufen 0–4) und Seelenbann.' },
     soeldner: { id: 'soeldner', name: 'Söldner',            elem: 'Stahl',      color: '#a88a73', mech: 'Sold & Ausrüstung',    desc: 'Bezahlte Härte: Sold stärkt im Zug, dazu Durchbruch, Aufbruch und schwere Waffen.' },
+    fahrende: { id: 'fahrende', name: 'Fahrende',           elem: 'Luft',       color: '#c79b57', mech: 'Vorzeichen & Weglos',  desc: 'Reisende, Späher und Barden der Straßen: Kartenzug, Beweglichkeit zwischen Reihen und Wind-Tempo.' },
+    gilde:    { id: 'gilde',    name: 'Gilde & Zahlhaus',   elem: 'Stahl',      color: '#bfa460', mech: 'Vertrag & Pfand',      desc: 'Kaufleute, Kontorwächter und Geldverleiher: Asche auf Kredit (Pfand) und Kartenvorteil durch Verträge.' },
+    kult:     { id: 'kult',     name: 'Gütige Hände',       elem: 'Blut',       color: '#9e3a48', mech: 'Hingabe & Unterwandert', desc: 'Verborgener Blut-Kult: heimliche Mitglieder, Blutopfer für starke Effekte und Lebensentzug.' },
     n:        { id: 'n',        name: 'Neutral',            elem: 'Kein',       color: '#9e978b', mech: 'Rudel & Ausrüstung',   desc: 'Tiere, Monster, Reisende und freie Gegenstände ohne Fraktionsaufpreis.' }
   };
 
@@ -22,6 +25,12 @@
     vorstoss:    { name: 'Vorstoß',     desc: 'Wechselt nach einem Angriff aus der Vorderreihe automatisch in die Hinterreihe.' },
     flanke:      { name: 'Flanke',      desc: 'In der Vorderreihe: Erhält +1/+0, solange mindestens ein eigenes Wesen in der Hinterreihe steht.' },
     deckung:     { name: 'Deckung',     desc: 'In der Hinterreihe: Erhält +1/+0, solange mindestens ein eigenes Wesen in der Vorderreihe steht.' },
+    vorzeichen:  { name: 'Vorzeichen',  desc: 'Beim Ausspielen: Ziehe 1 Karte; hast du danach 5 oder mehr Handkarten, erhält ein eigenes Wesen +1/+0 bis Zugende.' },
+    weglos:      { name: 'Weglos',      desc: 'Ignoriert nachteilige Ortswirkungen und darf die Reihe wechseln, ohne den Angriff für diesen Zug zu verlieren.' },
+    vertrag:     { name: 'Vertrag',     desc: 'Wenn du in diesem Zug bereits mindestens 2 Karten gespielt hast, ziehe 1 Karte.' },
+    pfand:       { name: 'Pfand',       desc: 'Du erhältst sofort +2 Asche; zu Beginn deines nächsten Zuges zahlst du 1 Asche Zins (sonst −2 Leben).' },
+    hingabe:     { name: 'Hingabe',     desc: 'Blutopfer beim Ausspielen: Kostet 2 eigenes Leben für überdurchschnittliche Stärke oder Effekte.' },
+    unterwandert:{ name: 'Unterwandert',desc: 'Verborgener Kultist: Fällt dieses Wesen, erhältst du +2 Leben und dein Gegner +1 Korruption.' },
     elementreaktion: { name: 'Element-Reaktion', desc: 'Feuer löst Frost/schlägt Eis (+1), Eis dämpft Feuer (−1 Druck); Licht schlägt Verderbnis (+1 & Bann), Verderbnis korrumpiert Licht (+1 Korr.); Luft überfliegt Erde (+1/+0), Erde verankert gegen Luft (+0/+1); Stahl bricht Schatten (+1), Schatten sticht durch Stahl (1 Direktschaden); Blut durchdringt Stahl (+1), Licht heilt gegen Blut (+1 Leben).' },
     vorderreihe: { name: 'Vorderreihe', desc: 'Wesen in der Vorderreihe können angreifen und blocken. Neu ausgespielte Wesen kommen standardmäßig hierher. Reihenwechsel: einmal pro Zug und Wesen, kostenlos in der eigenen Hauptphase; danach kann dieses Wesen in diesem Zug nicht mehr angreifen.' },
     hinterreihe: { name: 'Hinterreihe', desc: 'Wesen in der Hinterreihe können nicht blocken und nur mit Fernsicht oder Fernkampf angreifen. Solange eine eigene Vorderreihe besteht, sind sie kein Kampfziel und nehmen keinen Schaden durch ungeblockte Angriffe. Direkte Zauber wirken weiterhin, außer bei Bannfest. Unterstützungseffekte wirken auch von hier. Reihenwechsel: einmal pro Zug und Wesen, kostenlos in der eigenen Hauptphase; danach in diesem Zug kein Angriff.' },
@@ -103,6 +112,31 @@
   };
 
   /* Verfall- & Seelenbann-Bildreihen */
+  LOCATIONS.duesterwald = [
+    { id: 'dichter_nebel', place: 'Düsterwald', name: 'Dichter Nebel', kind: 'beides',
+      text: 'Wesen mit Eis/Wasser erhalten +0/+1. Wesen ohne Schweben, Schleier, Fernsicht oder Eis/Wasser erhalten −1/+0.', art: 'loc_duesterwald' },
+    { id: 'hexenkreis', place: 'Düsterwald', name: 'Alter Baumkreis', kind: 'bezahlt', paid: { ash: 1, label: 'Baumkreis (1 Asche → 1 Karte)' },
+      text: 'Bezahlt (1 Asche): Ziehe 1 Karte. Bei Luft oder Erde erhält ein eigenes Wesen +0/+1 bis Zugende.', art: 'loc_hexenhuette' },
+    { id: 'obsidianufer', place: 'Obsidiansee', name: 'Obsidianufer', kind: 'vorteil',
+      text: 'Zu Beginn des eigenen Zuges: Kontrollierst du ein Wesen mit Luft oder Eis/Wasser, erhältst du +1 Leben.', art: 'loc_obsidiansee' }
+  ];
+  LOCATIONS.kreuzung = [
+    { id: 'hafenhandel', place: 'Berum · Docks', name: 'Hafenhandel', kind: 'bezahlt', paid: { ash: 1, label: 'Hafenhandel (1 Asche → 1 Karte)' },
+      text: 'Bezahlt (1 Asche): Ziehe 1 Karte. Bei Stahl erhältst du +1 Asche zurück (einmal pro Zug).', art: 'loc_berum_docks' },
+    { id: 'salziger_wind', place: 'Berum · Zentralplatz', name: 'Salziger Wind', kind: 'beides',
+      text: 'Wesen mit Luft oder Schweben erhalten +1/+0. Wesen mit Feuer erhalten −1/+0.', art: 'loc_berum_platz' },
+    { id: 'wilder_wal_ort', place: 'Gasthaus zum Wilden Wal', name: 'Würfeltisch im Wal', kind: 'bezahlt', paid: { hp: 1, label: 'Einsatz (1 Leben → +1 Asche)' },
+      text: 'Bezahlt (1 Leben): Erhalte +1 Asche für diesen Zug (bei Schatten +2 Asche).', art: 'loc_wilder_wal' }
+  ];
+  LOCATIONS.palast = [
+    { id: 'stadttor_zoll', place: 'Aschenstadt · Markt', name: 'Zoll am Stadttor', kind: 'nachteil',
+      text: 'Die erste Karte jedes Zuges mit Grundkosten 4 oder mehr kostet 1 Asche mehr. Stahl- und Feuer-Wesen erhalten +0/+1.', art: 'loc_markt' },
+    { id: 'ratskammer_ort', place: 'Aschenstadt · Palast', name: 'Ratskammer der Krone', kind: 'vorteil',
+      text: 'Zu Beginn des eigenen Zuges: Kontrollierst du mindestens 2 Wesen, erhält dein stärkstes Wesen +1/+0 bis Zugende.', art: 'loc_ratskammer' },
+    { id: 'katakomben_blut', place: 'Katakomben unter Aschenstadt', name: 'Verborgener Blutkreis', kind: 'beides',
+      text: 'Wesen mit Blut erhalten +1/+0. Licht-Wesen erhalten +0/+1.', art: 'loc_katakomben' }
+  ];
+
   var VCHAINS = {
     speer:   ['soldat-speer-stufe0', 'soldat-speer-stufe1', 'soldat-speer-stufe2', 'soldat-speer-stufe2', 'soldat-speer-stufe4'],
     schwert: ['soldat-schwert-stufe0', 'soldat-schwert-stufe1', 'soldat-schwert-stufe2', 'soldat-schwert-stufe3', 'soldat-schwert-stufe3'],
@@ -344,6 +378,106 @@
     knochenaxt: mk({ id: 'knochenaxt', name: 'Knochenbeil', short: 'Knochenbeil', type: 'ausruestung', fac: 'nekro', rar: 2, cost: 2, eqCost: 1, eqAtk: 2, eqDef: 0, eqKw: ['durchbruch'], eqSet: 'krypta_knochen', art: 'eq_axt_lang',
       text: 'Ausrüsten 1. Träger erhält +2/+0 und Durchbruch.', flavor: 'Aus alten Rippen geschmiedet, hungrig auf neue.' }),
 
+    /* ==================== FAHRENDE (Luft · 11 Karten) ==================== */
+    windlaeufer: mk({ id: 'windlaeufer', name: 'Windläufer', short: 'Windläufer', type: 'person', sub: 'mensch', fac: 'fahrende', rar: 1, cost: 1, atk: 1, def: 2, kw: ['weglos', 'vorstoss'], art: 'fahrende_windlaeufer',
+      text: 'Weglos. Vorstoß.', flavor: 'Kein Schlagbaum steht so breit wie der Wind.' }),
+    fahrender_spaeher: mk({ id: 'fahrender_spaeher', name: 'Straßenspäher', short: 'Späher', type: 'person', sub: 'mensch', fac: 'fahrende', rar: 1, cost: 2, atk: 2, def: 2, kw: ['fernkampf', 'vorzeichen'], art: 'fips',
+      text: 'Fernkampf. Vorzeichen.', flavor: 'Er kennt den Regen, bevor die Wolke die Hügel erreicht.' }),
+    kartenlegerin: mk({ id: 'kartenlegerin', name: 'Kartenlegerin', short: 'Legerin', type: 'person', sub: 'mensch', fac: 'fahrende', rar: 2, cost: 2, atk: 1, def: 3, kw: ['vorzeichen'], art: 'morwen',
+      text: 'Vorzeichen. Beim Ausspielen: Heile 1 Leben.', onPlay: [['heal', 1]], flavor: '„Die erste Karte nennt den Weg. Die zweite den Preis.“' }),
+    seiltaenzer: mk({ id: 'seiltaenzer', name: 'Seiltänzer', short: 'Seiltänzer', type: 'person', sub: 'mensch', fac: 'fahrende', rar: 1, cost: 2, atk: 2, def: 2, kw: ['schweben', 'vorstoss'], art: 'ailsa',
+      text: 'Schweben. Vorstoß.', flavor: 'Wer unten wartet, schlägt ins Leere.' }),
+    wagenfuehrer: mk({ id: 'wagenfuehrer', name: 'Wagenführer', short: 'Wagenführer', type: 'person', sub: 'mensch', fac: 'fahrende', rar: 2, cost: 3, atk: 2, def: 4, kw: ['schildwall', 'weglos'], art: 'hannes',
+      text: 'Schildwall. Weglos.', flavor: 'Im Kreis gestellt, ersetzt ein Planwagen jede Stadtmauer.' }),
+    sturmfalke: mk({ id: 'sturmfalke', name: 'Sturmfalke', short: 'Sturmfalke', type: 'person', sub: 'tier', fac: 'fahrende', rar: 2, cost: 3, atk: 3, def: 2, kw: ['schweben', 'aufbruch'], art: 'elfenwacht',
+      text: 'Schweben. Aufbruch.', flavor: 'Sein Schatten fällt erst, wenn die Krallen schon greifen.' }),
+    geschichtenerzaehler: mk({ id: 'geschichtenerzaehler', name: 'Geschichtenerzähler', short: 'Erzähler', type: 'person', sub: 'mensch', fac: 'fahrende', rar: 2, cost: 3, atk: 2, def: 3, kw: ['vorzeichen'], art: 'goldkehle',
+      text: 'Vorzeichen. Beim Ausspielen: Alle eigenen Wesen erhalten +1/+0 bis Zugende.', onPlay: [['tempBuffAll', 1, 0]], flavor: 'Am Feuer wächst jeder Mut um eine Handbreit.' }),
+    falkner_fahrende: mk({ id: 'falkner_fahrende', name: 'Wald-Falkner', short: 'Falkner', type: 'person', sub: 'mensch', fac: 'fahrende', rar: 3, cost: 4, atk: 3, def: 4, kw: ['fernsicht', 'deckung', 'vorzeichen'], art: 'tarsa',
+      text: 'Fernsicht. Deckung. Vorzeichen.', flavor: 'Zwei Augen im Laub, zwei über den Wipfeln.' }),
+    rueckenwind: mk({ id: 'rueckenwind', name: 'Rückenwind', short: 'Rückenwind', type: 'geruecht', fac: 'fahrende', rar: 1, cost: 1, n: 2, tgt: 'own', art: 'schriftrolle',
+      text: 'Eigenes Wesen erhält +{n}/+1 bis Zugende. Ziehe 1 Karte.', onPlay: [['tempBuff', 'n', 1], ['draw', 1]], flavor: 'Ein guter Wind spart eine halbe Tagesreise.' }),
+    sturmboee: mk({ id: 'sturmboee', name: 'Sturmböe', short: 'Sturmböe', type: 'zeichen', fac: 'fahrende', rar: 2, cost: 2, n: 2, tgt: 'enemy', art: 'waldphiole',
+      text: 'Fügt einem gegn. Wesen {n} Schaden zu. Ziehe 1 Karte.', onPlay: [['pdmg', 'n'], ['draw', 1]], flavor: 'Was nicht wurzelt, weicht.' }),
+    windstiefel: mk({ id: 'windstiefel', name: 'Windstiefel', short: 'Windstiefel', type: 'ausruestung', fac: 'fahrende', rar: 2, cost: 2, eqCost: 1, eqAtk: 1, eqDef: 1, eqKw: ['schweben'], eqSet: 'fahrende_wind', art: 'eq_windstiefel',
+      text: 'Ausrüsten 1. Träger erhält +1/+1 und Schweben.', flavor: 'Die Sohlen kennen keinen Schlamm.' }),
+    glutarmbrust_eq: mk({ id: 'glutarmbrust_eq', name: 'Reise-Armbrust', short: 'Armbrust', type: 'ausruestung', fac: 'fahrende', rar: 2, cost: 2, eqCost: 1, eqAtk: 2, eqDef: 0, eqKw: ['fernkampf'], eqSet: 'fahrende_wind', art: 'eq_glutarmbrust',
+      text: 'Ausrüsten 1. Träger erhält +2/+0 und Fernkampf.', flavor: 'Gespannt am Sattel, gelöst im Ritt.' }),
+
+    /* ==================== GILDE & ZAHLHAUS (Stahl · 12 Karten) ==================== */
+    schuldschein_bote: mk({ id: 'schuldschein_bote', name: 'Kontor-Bote', short: 'Bote', type: 'person', sub: 'mensch', fac: 'gilde', rar: 1, cost: 1, atk: 1, def: 2, kw: ['vertrag'], art: 'oke',
+      text: 'Vertrag (bei 2+ gespielten Karten im Zug: ziehe 1 Karte).', flavor: 'Zwei Siegel am selben Tag bedeuten doppelten Lohn.' }),
+    kontorwaechter: mk({ id: 'kontorwaechter', name: 'Kontorwächter', short: 'Kontorwacht', type: 'person', sub: 'mensch', fac: 'gilde', rar: 1, cost: 2, atk: 2, def: 3, kw: ['schildwall'], art: 'gilde_kontorwaechter',
+      text: 'Schildwall.', flavor: 'Er fragt nicht nach Namen, nur nach der Quittung.' }),
+    zollpruefer: mk({ id: 'zollpruefer', name: 'Zollprüfer', short: 'Zollprüfer', type: 'person', sub: 'mensch', fac: 'gilde', rar: 1, cost: 2, atk: 2, def: 2, kw: ['zoll', 'vertrag'], art: 'anselm',
+      text: 'Zoll. Vertrag.', flavor: 'Jede Kiste hat ein Gewicht — und eine Gebühr.' }),
+    pfandleiher: mk({ id: 'pfandleiher', name: 'Pfandleiher', short: 'Pfandleiher', type: 'person', sub: 'mensch', fac: 'gilde', rar: 2, cost: 2, atk: 2, def: 3, kw: ['pfand'], art: 'kragenherr',
+      text: 'Pfand (+2 Asche jetzt; nächster Zug −1 Asche Zins).', flavor: '„Nehmt heute, was ihr braucht. Morgen reden wir über den Aufschlag.“' }),
+    hafenmeister: mk({ id: 'hafenmeister', name: 'Hafenmeister', short: 'Hafenmeister', type: 'person', sub: 'mensch', fac: 'gilde', rar: 2, cost: 3, atk: 2, def: 4, kw: ['wacht', 'vertrag'], art: 'fenwick',
+      text: 'Wacht. Vertrag.', flavor: 'Kein Kiel verlässt Berum ohne seinen Federstrich.' }),
+    kontor_armbrust: mk({ id: 'kontor_armbrust', name: 'Speicher-Schütze', short: 'Schütze', type: 'person', sub: 'mensch', fac: 'gilde', rar: 2, cost: 3, atk: 3, def: 2, kw: ['fernkampf', 'deckung'], art: 'brannoc',
+      text: 'Fernkampf. Deckung.', flavor: 'Vom Speicherbalken sieht man jeden Dieb zuerst.' }),
+    eintreiber_gilde: mk({ id: 'eintreiber_gilde', name: 'Zins-Eintreiber', short: 'Eintreiber', type: 'person', sub: 'mensch', fac: 'gilde', rar: 2, cost: 4, atk: 4, def: 4, kw: ['durchbruch'], art: 'lothar_brem',
+      text: 'Durchbruch. Beim Ausspielen: Gegner erhält Schuld 1.', onPlay: [['debt', 1]], flavor: 'Wenn das Buch sich schließt, bleibt nichts offen.' }),
+    zahlmeister: mk({ id: 'zahlmeister', name: 'Oberzahlmeister', short: 'Zahlmeister', type: 'person', sub: 'mensch', fac: 'gilde', rar: 3, cost: 4, atk: 3, def: 5, kw: ['wacht', 'vertrag'], art: 'beraterin',
+      text: 'Wacht. Vertrag. Beim Ausspielen: Erhalte 1 Asche.', onPlay: [['ash', 1]], flavor: 'Gold gewinnt keine Schlacht. Es kauft die bessere.' }),
+    kreditbrief: mk({ id: 'kreditbrief', name: 'Kreditbrief', short: 'Kreditbrief', type: 'geruecht', fac: 'gilde', rar: 1, cost: 1, kw: ['pfand'], art: 'muenze',
+      text: 'Pfand (+2 Asche jetzt; nächster Zug −1 Asche Zins). Ziehe 1 Karte.', onPlay: [['draw', 1]], flavor: 'Unterschrieben in Eile, bezahlt mit Geduld.' }),
+    handelsvertrag: mk({ id: 'handelsvertrag', name: 'Handelsvertrag', short: 'Vertrag', type: 'zeichen', fac: 'gilde', rar: 2, cost: 2, n: 2, kw: ['vertrag'], art: 'siegelband',
+      text: 'Ziehe {n} Karten. Vertrag.', onPlay: [['draw', 'n']], flavor: 'Beide Seiten lächeln — ein Zeichen, dass jemand sich verrechnet hat.' }),
+    messinghammer: mk({ id: 'messinghammer', name: 'Kontor-Kriegshammer', short: 'Hammer', type: 'ausruestung', fac: 'gilde', rar: 2, cost: 2, eqCost: 1, eqAtk: 2, eqDef: 1, eqKw: ['durchbruch'], eqSet: 'gilde_messing', art: 'eq_kriegshammer',
+      text: 'Ausrüsten 1. Träger erhält +2/+1 und Durchbruch.', flavor: 'Geeicht auf ein halbes Pfund — und einen ganzen Schädel.' }),
+    kontorpanzer: mk({ id: 'kontorpanzer', name: 'Messing-Brustpanzer', short: 'Brustpanzer', type: 'ausruestung', fac: 'gilde', rar: 2, cost: 2, eqCost: 1, eqAtk: 0, eqDef: 3, eqKw: ['wacht'], eqSet: 'gilde_messing', art: 'eq_brust_gold',
+      text: 'Ausrüsten 1. Träger erhält +0/+3 und Wacht.', flavor: 'Schwer genug für den Hafen, fein genug für das Kontor.' }),
+
+    /* ==================== GÜTIGE HÄNDE · GEHEIMKULT (Blut · 11 Karten) ==================== */
+    stiller_helfer: mk({ id: 'stiller_helfer', name: 'Stiller Helfer', short: 'Helfer', type: 'person', sub: 'mensch', fac: 'kult', rar: 1, cost: 1, atk: 1, def: 2, kw: ['unterwandert'], art: 'lene',
+      text: 'Unterwandert (beim Ableben: +2 Leben, Gegner +1 Korruption).', flavor: 'Er trägt Suppe in die Gassen — und das rote Zeichen unterm Hemd.' }),
+    blutdiener_kult: mk({ id: 'blutdiener_kult', name: 'Blutdiener', short: 'Blutdiener', type: 'person', sub: 'mensch', fac: 'kult', rar: 1, cost: 2, atk: 3, def: 3, kw: ['zehrung', 'hingabe'], art: 'blutdiener',
+      text: 'Zehrung. Hingabe (−2 eigenes Leben beim Ausspielen).', flavor: 'Wer sein eigenes Blut gibt, fürchtet kein fremdes Schwert.' }),
+    keller_akolyth: mk({ id: 'keller_akolyth', name: 'Katakomben-Akolyth', short: 'Akolyth', type: 'person', sub: 'mensch', fac: 'kult', rar: 1, cost: 2, atk: 2, def: 2, kw: ['unterwandert', 'zehrung'], art: 'daemonin1',
+      text: 'Unterwandert. Zehrung.', flavor: 'Unter jedem Pflasterstein hört jemand mit.' }),
+    blutprediger: mk({ id: 'blutprediger', name: 'Blutprediger', short: 'Prediger', type: 'person', sub: 'mensch', fac: 'kult', rar: 2, cost: 3, atk: 2, def: 3, kw: ['hingabe'], art: 'vaelis',
+      text: 'Hingabe (−2 Leben). Beim Ausspielen: Ziehe 2 Karten.', onPlay: [['draw', 2]], flavor: '„Die Hände nehmen nur, was euch ohnehin zu schwer ist.“' }),
+    schleier_schwester: mk({ id: 'schleier_schwester', name: 'Schleier-Schwester', short: 'Schwester', type: 'person', sub: 'mensch', fac: 'kult', rar: 2, cost: 3, atk: 3, def: 2, kw: ['schleier', 'unterwandert'], art: 'cerise',
+      text: 'Schleier. Unterwandert.', flavor: 'Man erinnert sich an ihre Güte, nie an ihr Gesicht.' }),
+    opferwaechter: mk({ id: 'opferwaechter', name: 'Opferwächter', short: 'Opferwächter', type: 'person', sub: 'mensch', fac: 'kult', rar: 2, cost: 3, atk: 2, def: 5, kw: ['schildwall', 'zehrung'], art: 'daemonin3',
+      text: 'Schildwall. Zehrung.', flavor: 'Niemand verlässt den Kreis vor dem letzten Tropfen.' }),
+    roter_kelchtraeger: mk({ id: 'roter_kelchtraeger', name: 'Roter Kelchträger', short: 'Kelchträger', type: 'person', sub: 'mensch', fac: 'kult', rar: 3, cost: 4, atk: 4, def: 4, kw: ['zehrung', 'hingabe'], art: 'blutdiener',
+      text: 'Zehrung. Hingabe (−2 Leben). Beim Ausspielen: Alle eigenen Wesen +1/+0.', onPlay: [['buffAll', 1, 0]], flavor: 'Ein Schluck bindet fester als jeder Schwur.' }),
+    blutschwur: mk({ id: 'blutschwur', name: 'Blutschwur', short: 'Blutschwur', type: 'geruecht', fac: 'kult', rar: 1, cost: 1, kw: ['hingabe'], art: 'eq_kussphiole',
+      text: 'Hingabe (−2 Leben). Ziehe 2 Karten.', onPlay: [['draw', 2]], flavor: 'Mit Tinte bricht man Verträge. Mit Blut nicht.' }),
+    aderlass: mk({ id: 'aderlass', name: 'Aderlass', short: 'Aderlass', type: 'zeichen', fac: 'kult', rar: 2, cost: 2, n: 3, tgt: 'enemy', art: 'eq_aschesalbe',
+      text: 'Fügt einem gegn. Wesen {n} Schaden zu und heilt 2 Leben.', onPlay: [['pdmg', 'n'], ['heal', 2]], flavor: 'Was dir fehlt, wärmt die Hände.' }),
+    blutkutte: mk({ id: 'blutkutte', name: 'Kult-Gewand', short: 'Kult-Gewand', type: 'ausruestung', fac: 'kult', rar: 2, cost: 2, eqCost: 1, eqAtk: 1, eqDef: 2, eqKw: ['zehrung'], eqSet: 'kult_blut', art: 'eq_blutkutte',
+      text: 'Ausrüsten 1. Träger erhält +1/+2 und Zehrung.', flavor: 'Schwarz für die Straße, rot auf der Innenseite.' }),
+    kultmaske: mk({ id: 'kultmaske', name: 'Kapuzenmaske', short: 'Maske', type: 'ausruestung', fac: 'kult', rar: 2, cost: 2, eqCost: 1, eqAtk: 2, eqDef: 0, eqKw: ['schleier'], eqSet: 'kult_blut', art: 'eq_kultmaske',
+      text: 'Ausrüsten 1. Träger erhält +2/+0 und Schleier.', flavor: 'Hinter derselben Maske steht jeder Nachbar.' }),
+
+    /* ==================== ZWEIFRAKTIONS-KOMBOS (6 Karten) ==================== */
+    grabesschuld: mk({ id: 'grabesschuld', name: 'Grabesschuld', short: 'Grabesschuld', type: 'zeichen', fac: 'nekro', comboFacs: ['nekro', 'gasse'], rar: 2, cost: 2, tgt: 'enemy', art: 'siegelband',
+      text: 'Kombo (Nekro + Gasse): Gegnerisches Wesen +1 Verfall, Gegner erhält Schuld 1. Bei Schuld > 0 oder eigenem Schatten-Wesen: ziehe 1 Karte.', onPlay: [['verfall', 1], ['debt', 1], ['comboDraw', 'gasse']], flavor: 'Der Tod tilgt keine Schulden. Er wechselt nur den Gläubiger.' }),
+    zoll_sold: mk({ id: 'zoll_sold', name: 'Söldner-Zöllner', short: 'Zöllner', type: 'person', sub: 'mensch', fac: 'krone', comboFacs: ['krone', 'soeldner'], rar: 2, cost: 3, atk: 3, def: 3, kw: ['zoll', 'sold'], art: 'varus',
+      text: 'Kombo (Haus Vael + Söldner): Zoll. Sold. Beim Ausspielen: Kontrollierst du ein Stahl-Wesen, erhält dieses Wesen +1/+1.', onPlay: [['comboBuffSelf', 'soeldner', 1, 1]], flavor: 'Der Zoll zahlt den Sold — und der Sold treibt den Zoll ein.' }),
+    glocken_rueckhalt: mk({ id: 'glocken_rueckhalt', name: 'Dorf-Glöcknerin', short: 'Glöcknerin', type: 'person', sub: 'mensch', fac: 'tempel', comboFacs: ['tempel', 'rat'], rar: 2, cost: 3, atk: 2, def: 4, kw: ['wacht', 'rueckhalt'], art: 'tempelstimme',
+      text: 'Kombo (Glocke + Dorfrat): Wacht. Rückhalt. Beim Ausspielen: Reinigung 2, heile 2 Leben; bei eigenem Erde-Wesen erhalten alle eigenen Wesen +0/+1.', onPlay: [['reinigung', 2], ['heal', 2], ['comboBuffAll', 'rat', 0, 1]], flavor: 'Wenn die Dorfglocke klingt, rücken die Nachbarn enger.' }),
+    nebel_wind: mk({ id: 'nebel_wind', name: 'Sturm-Nebelreiter', short: 'Sturmreiter', type: 'person', sub: 'mensch', fac: 'fahrende', comboFacs: ['fahrende', 'nebel'], rar: 2, cost: 3, atk: 2, def: 3, kw: ['schweben', 'vorzeichen'], art: 'nebelreiterin',
+      text: 'Kombo (Fahrende + Nebelbund): Schweben. Vorzeichen. Kontrollierst du ein Eis/Wasser-Wesen: friere ein gegn. Wesen ein (Frost).', onPlay: [['comboFrost', 'nebel']], flavor: 'Wo der Wind den Nebel treibt, gefriert selbst der Atem.' }),
+    schmuggler_vertrag: mk({ id: 'schmuggler_vertrag', name: 'Hafenschmuggler', short: 'Schmuggler', type: 'person', sub: 'mensch', fac: 'gilde', comboFacs: ['gilde', 'gasse'], rar: 2, cost: 2, atk: 2, def: 2, kw: ['vertrag', 'vorstoss'], art: 'kael',
+      text: 'Kombo (Gilde + Gasse): Vertrag. Vorstoß. Beim Ausspielen: Gegner erhält Schuld 1; bei eigenem Schatten-Wesen ziehe 1 Karte.', onPlay: [['debt', 1], ['comboDraw', 'gasse']], flavor: 'Zwei Bücher im Kontor: eins für den Zoll, eins für die Nacht.' }),
+    blut_verderbnis: mk({ id: 'blut_verderbnis', name: 'Blut-Nekromantin', short: 'Blutruferin', type: 'person', sub: 'mensch', fac: 'kult', comboFacs: ['kult', 'nekro'], rar: 2, cost: 3, atk: 3, def: 3, kw: ['zehrung', 'hingabe'], art: 'morhild',
+      text: 'Kombo (Kult + Nekro): Zehrung. Hingabe (−2 Leben). Kontrollierst du ein Verderbnis-Wesen: erhält +1/+1 und Gegner +1 Korruption.', onPlay: [['comboBuffSelf', 'nekro', 1, 1], ['comboCorr', 'nekro', 1]], flavor: 'Frisches Blut weckt, was die Erde längst vergessen hatte.' }),
+
+    /* ==================== SELTENE BENANNTE HELDEN (Nebenquest-Belohnungen · rar 4) ==================== */
+    held_morwen: mk({ id: 'held_morwen', name: 'Morwen Nachtweyd', short: 'Morwen', type: 'person', sub: 'mensch', fac: 'fahrende', rar: 4, cost: 4, atk: 3, def: 5, kw: ['fernsicht', 'vorzeichen', 'weglos'], art: 'morwen',
+      text: 'Fernsicht. Vorzeichen. Weglos. Beim Ausspielen: Ziehe 2 Karten und heile 2 Leben.', onPlay: [['draw', 2], ['heal', 2]], flavor: '„Ich sage nicht voraus, wer gewinnt. Nur, wer es bereut.“' }),
+    held_kael: mk({ id: 'held_kael', name: 'Kael Morrow', short: 'Kael Morrow', type: 'person', sub: 'mensch', fac: 'gasse', rar: 4, cost: 4, atk: 4, def: 3, kw: ['schleier', 'vorstoss'], art: 'kael',
+      text: 'Schleier. Vorstoß. Beim Ausspielen: Gegner erhält Schuld 2; ziehe 1 Karte.', onPlay: [['debt', 2], ['draw', 1]], flavor: 'Jede Mauer in Berum hat eine Tür, deren Schlüssel er trägt.' }),
+    held_fenwick: mk({ id: 'held_fenwick', name: 'Meister Fenwick Hollar', short: 'Fenwick', type: 'person', sub: 'mensch', fac: 'gilde', rar: 4, cost: 4, atk: 3, def: 5, kw: ['vertrag', 'schildwall'], art: 'fenwick',
+      text: 'Vertrag. Schildwall. Beim Ausspielen: Erhalte 2 Asche und ziehe 1 Karte.', onPlay: [['ash', 2], ['draw', 1]], flavor: 'Ein Handschlag von Fenwick gilt mehr als drei Kronensiegel.' }),
+    held_varus: mk({ id: 'held_varus', name: 'Varus Hagen, Aschenwacht', short: 'Varus Hagen', type: 'person', sub: 'mensch', fac: 'krone', rar: 4, cost: 5, atk: 4, def: 5, kw: ['vorgriff', 'wacht', 'zoll'], art: 'varus',
+      text: 'Vorgriff. Wacht. Zoll. Beim Ausspielen: Alle eigenen Wesen erhalten +1/+1.', onPlay: [['buffAll', 1, 1]], flavor: 'Am Pass kennt man seinen Namen — und weicht einen Schritt zurück.' }),
+
     /* Spezialkarte für Boss-Zusatzbedingung */
     grabwaechter_boss: mk({ id: 'grabwaechter_boss', name: 'Morhilds Grabwächter', short: 'Grabwächter', type: 'person', sub: 'untoter', fac: 'nekro', rar: 4, cost: 4, atk: 2, def: 7, kw: ['wacht', 'bannfest'], pool: false, art: 'knochenwaechter',
       text: 'Bannfest. Wacht. Fällt der Grabwächter, endet der Kampf sofort als Sieg!', flavor: 'Solange er steht, hält das Siegel der Krypta.' })
@@ -383,11 +517,11 @@
       talentName: 'Grabsold', talentText: 'Mindestens 10 Nekromanten-Karten: Eigene Menschen erhalten automatisch Verfall (+1/Zug).',
       blurb: 'Verderbnis & Stahl: Untote, Wiederkehr, Verfall, Sold und schwere Waffen.',
       deck: {
-        namenloser: 2, gruftzombie: 2, skelett_bogen: 2, knochenwaechter: 2, seuchentraeger: 1,
-        schattenkriegerin: 2, hauch_verfalls: 2, grabessog: 1, seelenbann_card: 1, knochenhandschuh: 1,
-        soeldnerin: 2, speerkaempferin: 2, ausbilder: 2, schildbrecher: 2,
-        eisenschlag: 2, zweihaender: 1, beinschienen: 1,
-        wein: 1, glutphiole: 1
+        gruftzombie: 3, skelett_bogen: 3, knochenwaechter: 3, seuchentraeger: 1,
+        schattenkriegerin: 2, hauch_verfalls: 2, knochenhandschuh: 1,
+        soeldnerin: 3, speerkaempferin: 2, ausbilder: 2, schildbrecher: 2,
+        eisenschlag: 3, zweihaender: 1, beinschienen: 1,
+        glutphiole: 1
       }
     },
     lichtwaechter: {
@@ -410,7 +544,10 @@
     vael_garde:     { id: 'vael_garde',     name: 'Garde-Rüstzeug',      smith: 'Kassian', need: 2, bonus: { atk: 1, def: 2, kw: ['wacht'] },      text: 'Set (2 · Garde): +1/+2 und Wacht.' },
     nebel_relikt:   { id: 'nebel_relikt',   name: 'Nebel-Relikte',       smith: 'Hella',   need: 2, bonus: { atk: 1, def: 1, kw: ['schweben'] },   text: 'Set (2 · Nebel): +1/+1 und Schweben.' },
     tempel_silber:  { id: 'tempel_silber',  name: 'Silberweihe',         smith: 'Tempel',  need: 2, bonus: { atk: 0, def: 2, kw: ['bannfest'] },   text: 'Set (2 · Silber): +0/+2 und Bannfest.' },
-    krypta_knochen: { id: 'krypta_knochen', name: 'Knochenschmiede',     smith: 'Krypta',  need: 2, bonus: { atk: 2, def: 0, kw: ['zehrung'] },    text: 'Set (2 · Knochen): +2/+0 und Zehrung.' }
+    krypta_knochen: { id: 'krypta_knochen', name: 'Knochenschmiede',     smith: 'Krypta',  need: 2, bonus: { atk: 2, def: 0, kw: ['zehrung'] },    text: 'Set (2 · Knochen): +2/+0 und Zehrung.' },
+    fahrende_wind:  { id: 'fahrende_wind',  name: 'Windläufer-Zeug',     smith: 'Brannoc', need: 2, bonus: { atk: 1, def: 1, kw: ['vorstoss'] },   text: 'Set (2 · Wind): +1/+1 und Vorstoß.' },
+    gilde_messing:  { id: 'gilde_messing',  name: 'Kontor-Beschlag',     smith: 'Pell',    need: 2, bonus: { atk: 1, def: 2, kw: ['wacht'] },      text: 'Set (2 · Gilde): +1/+2 und Wacht.' },
+    kult_blut:      { id: 'kult_blut',      name: 'Blutweihe-Ornat',     smith: 'Kult',    need: 2, bonus: { atk: 2, def: 1, kw: ['zehrung'] },    text: 'Set (2 · Blut): +2/+1 und Zehrung.' }
   };
 
   /* Element-Reaktionen (alle 9 Elemente) */
@@ -446,7 +583,7 @@
       id: 'jorina', name: 'Jorina, Nebelreiterin', sub: 'Nebelbund · Eis/Wasser', fac: 'nebel', art: 'nebelreiterin',
       hp: 25, gold: 16, aggr: 0.58, loc: 'nebelpfad',
       quote: '„Der Nebel gibt jedem, was er trägt. Und nimmt den Rest.“',
-      deck: { nebelkind: 4, nebellaeufer: 3, nebelreiterin: 1, frostgeist: 1, nebelpakt: 2, eisbann: 1, spiegeltrank: 2, reisender: 6, geruecht: 2, wein: 2 }
+      deck: { nebelkind: 3, nebellaeufer: 2, nebelreiterin: 1, frostgeist: 1, nebelpakt: 2, eisbann: 1, spiegeltrank: 2, reisender: 8, geruecht: 2, wein: 2 }
     },
     rika: {
       id: 'rika', name: 'Rika Stahl', sub: 'Söldner · Stahl', fac: 'soeldner', art: 'rika',
@@ -473,6 +610,162 @@
       extraWin: { kind: 'killUnit', cardId: 'grabwaechter_boss', text: 'Zusatzsieg: Fällt Morhilds Grabwächter (2/8 Bannfest) oder sinkt ihr Leben auf 0, gewinnt ihr sofort!' },
       quote: '„Die Lebenden sind nur geliehene Knochen. Legt ab, was euch schwer wird.“',
       deck: { namenloser: 4, gruftzombie: 3, skelett_bogen: 3, knochenwaechter: 2, seuchentraeger: 1, totenleser: 2, schattenkriegerin: 2, morhild: 1, hauch_verfalls: 2, grabessog: 2, seelenbann_card: 1, knochenhandschuh: 1 }
+    },
+
+    /* ---- GEBIET II: DÜSTERWALD (8 Begegnungen inkl. Elite & Boss Hella) ---- */
+    fahrende_trupp: {
+      id: 'fahrende_trupp', name: 'Fahrende Wegelagerer', sub: 'Fahrende · Luft', fac: 'fahrende', art: 'fahrende_windlaeufer',
+      hp: 25, gold: 16, aggr: 0.58, loc: 'duesterwald',
+      quote: '„Wer durch den Wald zieht, zahlt mit einer Geschichte — oder mit seinem Stapel.“',
+      deck: { windlaeufer: 4, fahrender_spaeher: 3, seiltaenzer: 3, kartenlegerin: 2, wagenfuehrer: 2, rueckenwind: 3, sturmboee: 2, reisender: 3, wein: 2 }
+    },
+    nebelrudel: {
+      id: 'nebelrudel', name: 'Nebelrudel', sub: 'Nebelbund & Tiere', fac: 'nebel', art: 'russwolf',
+      hp: 25, gold: 17, aggr: 0.65, loc: 'duesterwald',
+      quote: 'Im kalten Dunst jagen Wölfe und Nebelgeister Seite an Seite.',
+      deck: { junger_russwolf: 4, russwolf: 3, nebelkind: 3, nebellaeufer: 3, sturmfalke: 2, nebelbogen: 2, eisbann: 2, spiegeltrank: 2, reisender: 3 }
+    },
+    elfenwacht_duell: {
+      id: 'elfenwacht_duell', name: 'Wächter im Dickicht', sub: 'Nebelbund · Eis/Wasser', fac: 'nebel', art: 'elfenwacht',
+      hp: 25, gold: 18, aggr: 0.52, loc: 'duesterwald',
+      quote: '„Der Wald vergisst keinen Schritt. Kehrt um, solange ihr den Pfad noch seht.“',
+      deck: { nebelkind: 3, nebellaeufer: 3, nebelbogen: 3, frostgeist: 2, nebelreiterin: 2, nebel_wind: 2, eisbann: 2, nebelpakt: 2, reisender: 3, wein: 2 }
+    },
+    gorm_kettler: {
+      id: 'gorm_kettler', name: 'Gorm Kettler', sub: 'Söldner · Stahl', fac: 'soeldner', art: 'gorm',
+      hp: 25, gold: 20, aggr: 0.60, loc: 'duesterwald',
+      quote: '„Im Wald zählt kein Adel. Nur wer zuletzt noch steht.“',
+      deck: { soeldnerin: 3, speerkaempferin: 3, lanzen_flanke: 3, ausbilder: 2, schildbrecher: 2, eisenschlag: 2, beinschienen: 2, zweihaender: 1, reisender: 4, wein: 2 }
+    },
+    glashexe_elite: {
+      id: 'glashexe_elite', name: 'Die Glashexe', sub: 'Elite · Nebelbund & Monster', fac: 'nebel', art: 'glashexe',
+      hp: 25, gold: 28, aggr: 0.58, loc: 'duesterwald', elite: true,
+      specialRule: { id: 'elite_schleier', name: 'Schattenmantel', badge: 'Elite-Regel · Alle 3 Runden', text: 'Alle 3 Runden erhält ein Wesen der Glashexe Schleier bis Zugende.' },
+      quote: '„Sie sammelt, was zerbricht. Schwerter, Versprechen, Leute.“',
+      deck: { nebelkind: 3, frostgeist: 3, nebelbogen: 3, eisweberin: 2, nebel_wind: 2, eisbann: 2, spiegeltrank: 2, nebelklinge: 1, nebelamulett: 1, reisender: 3, wein: 2 }
+    },
+    kult_wald: {
+      id: 'kult_wald', name: 'Verborgener Waldzirkel', sub: 'Gütige Hände (Kult) · Blut', fac: 'kult', art: 'blutdiener',
+      hp: 25, gold: 21, aggr: 0.56, loc: 'duesterwald',
+      quote: '„Ihr habt die Kapelle gefunden. Niemand verlässt sie ohne das Zeichen der Hände.“',
+      deck: { stiller_helfer: 4, blutdiener_kult: 3, keller_akolyth: 3, blutprediger: 2, schleier_schwester: 2, blutschwur: 2, aderlass: 2, blutkutte: 1, reisender: 3, wein: 2 }
+    },
+    ailsa_wind: {
+      id: 'ailsa_wind', name: 'Ailsa, Windläuferin', sub: 'Fahrende · Luft', fac: 'fahrende', art: 'ailsa',
+      hp: 25, gold: 22, aggr: 0.60, loc: 'duesterwald',
+      quote: '„Versucht ruhig, mich zu stellen. Ich bin längst drei Schritte weiter.“',
+      deck: { windlaeufer: 3, fahrender_spaeher: 3, seiltaenzer: 3, sturmfalke: 3, geschichtenerzaehler: 2, falkner_fahrende: 2, rueckenwind: 3, sturmboee: 2, windstiefel: 1, glutarmbrust_eq: 1, wein: 1 }
+    },
+    hella_boss: {
+      id: 'hella_boss', name: 'Hella, Frau im Wald', sub: 'Boss · Nebelbund · Eis/Wasser', fac: 'nebel', art: 'hella',
+      hp: 25, gold: 35, aggr: 0.55, loc: 'duesterwald', boss: true,
+      specialRule: { id: 'hella_nebelspiegel', name: 'Nebelspiegel', badge: 'Boss-Regel · Alle 2 Runden', text: 'Alle 2 Runden legt Hella zu Beginn ihres Zuges Frost auf ein bereites Spieler-Wesen (sonst zieht sie 1 Karte).' },
+      quote: '„Der Wald verlangt keinen Dank. Er verlangt nur, was ihm zusteht.“',
+      deck: { nebelkind: 3, nebellaeufer: 3, nebelreiterin: 2, frostgeist: 3, eisweberin: 2, nebelbogen: 2, nebel_wind: 2, eisbann: 2, nebelpakt: 2, nebelklinge: 1, nebelamulett: 1, wein: 1 }
+    },
+
+    /* ---- GEBIET III: KREUZUNG / BERUM (8 Begegnungen inkl. Elite & Boss Lothar Brem) ---- */
+    berum_schmuggler: {
+      id: 'berum_schmuggler', name: 'Fischmarkt-Schmuggler', sub: 'Schmuggler (Gasse) · Schatten', fac: 'gasse', art: 'taschendiebin',
+      hp: 25, gold: 18, aggr: 0.62, loc: 'kreuzung',
+      quote: '„Keine Fragen bei den Kisten, dann bleiben alle Finger heil.“',
+      deck: { taschendiebin: 3, falschspieler: 3, pluenderer_gasse: 3, schmuggler_vertrag: 3, schuldeintreiber: 2, fluestern: 3, schuldbuch: 2, reisender: 3, wein: 2 }
+    },
+    fips_bande: {
+      id: 'fips_bande', name: 'Fips Lerchenbande', sub: 'Fahrende · Luft', fac: 'fahrende', art: 'fips',
+      hp: 25, gold: 19, aggr: 0.60, loc: 'kreuzung',
+      quote: '„Ein schnelles Spiel am Hafen — wer blinzelt, verliert!“',
+      deck: { windlaeufer: 3, fahrender_spaeher: 3, seiltaenzer: 3, kartenlegerin: 2, geschichtenerzaehler: 2, sturmfalke: 2, rueckenwind: 3, sturmboee: 2, reisender: 2, wein: 2 }
+    },
+    nessa_kuehn: {
+      id: 'nessa_kuehn', name: 'Nessa Kühn', sub: 'Gasse · Schatten', fac: 'gasse', art: 'nessa',
+      hp: 25, gold: 21, aggr: 0.58, loc: 'kreuzung',
+      quote: '„Im Wilden Wal würfelt man nicht um Kupfer. Man würfelt um den nächsten Morgen.“',
+      deck: { falschspieler: 3, pluenderer_gasse: 3, schuldeintreiber: 3, torbeobachterin: 2, schmuggler_vertrag: 2, fluestern: 3, schuldbuch: 2, kurtisane: 1, reisender: 3, wein: 2 }
+    },
+    hafenwache_berum: {
+      id: 'hafenwache_berum', name: 'Hafenwache von Berum', sub: 'Gilde · Stahl', fac: 'gilde', art: 'gilde_kontorwaechter',
+      hp: 25, gold: 22, aggr: 0.52, loc: 'kreuzung',
+      quote: '„Frachtpapiere vorzeigen. Wer keine hat, zahlt in Stahl.“',
+      deck: { schuldschein_bote: 3, kontorwaechter: 4, zollpruefer: 3, hafenmeister: 3, kontor_armbrust: 3, handelsvertrag: 2, messinghammer: 1, kontorpanzer: 1, reisender: 2, wein: 2 }
+    },
+    kael_elite: {
+      id: 'kael_elite', name: 'Kael Morrows Kapercrew', sub: 'Elite · Schmuggler & Gilde', fac: 'gasse', art: 'kael',
+      hp: 25, gold: 30, aggr: 0.64, loc: 'kreuzung', elite: true,
+      specialRule: { id: 'elite_vorhut', name: 'Vorhut', badge: 'Elite-Regel · Zug 1', text: 'Kael Morrows Mannschaft startet in Zug 1 mit +1 Asche und +1 Handkarte.' },
+      quote: '„Zu langsam für die Docks, zu ehrlich für Berum.“',
+      deck: { pluenderer_gasse: 3, schmuggler_vertrag: 3, zollpruefer: 3, kontor_armbrust: 2, pfandleiher: 2, kreditbrief: 2, fluestern: 3, schuldbuch: 2, held_kael: 1, wein: 2, reisender: 1 }
+    },
+    zins_eintreiber_enc: {
+      id: 'zins_eintreiber_enc', name: 'Kontor-Eintreiber', sub: 'Zahlhaus · Stahl', fac: 'gilde', art: 'kragenherr',
+      hp: 25, gold: 23, aggr: 0.56, loc: 'kreuzung',
+      quote: '„Jeder Kredit läuft ab. Heute ist euer Stichtag.“',
+      deck: { schuldschein_bote: 3, kontorwaechter: 3, pfandleiher: 3, eintreiber_gilde: 3, zahlmeister: 2, kreditbrief: 3, handelsvertrag: 2, messinghammer: 1, kontorpanzer: 1, reisender: 3 }
+    },
+    kult_berum: {
+      id: 'kult_berum', name: 'Unterwanderte Loge', sub: 'Gütige Hände (Kult) · Blut', fac: 'kult', art: 'cerise',
+      hp: 25, gold: 24, aggr: 0.58, loc: 'kreuzung',
+      quote: '„Hinter den Kontorbüchern von Berum tragen viele bereits das rote Band.“',
+      deck: { stiller_helfer: 3, blutdiener_kult: 3, keller_akolyth: 3, blutprediger: 3, schleier_schwester: 2, opferwaechter: 2, blutschwur: 2, aderlass: 2, blutkutte: 1, kultmaske: 1, wein: 2 }
+    },
+    lothar_brem_boss: {
+      id: 'lothar_brem_boss', name: 'Vater Lothar Brem', sub: 'Boss · Zahlhaus · Stahl', fac: 'gilde', art: 'lothar_brem',
+      hp: 25, gold: 38, aggr: 0.56, loc: 'kreuzung', boss: true,
+      specialRule: { id: 'brem_zins', name: 'Zinsfälligkeit', badge: 'Boss-Regel · Alle 2 Runden', text: 'Alle 2 Runden zu Beginn seines Zuges erhaltet ihr Schuld 1 und Brem erhält +1 Asche.' },
+      quote: '„Macht ist nur eine geliehene Münze. Und mir gehört das Zahlhaus.“',
+      deck: { schuldschein_bote: 3, kontorwaechter: 3, zollpruefer: 3, pfandleiher: 3, hafenmeister: 2, eintreiber_gilde: 3, zahlmeister: 2, kreditbrief: 2, handelsvertrag: 2, messinghammer: 1, kontorpanzer: 1 }
+    },
+
+    /* ---- GEBIET IV: ASCHENSTADT (Stadtmächte + verborgener Kult · 8 Begegnungen) ---- */
+    stadtwache_nordtor: {
+      id: 'stadtwache_nordtor', name: 'Aschenwacht am Nordtor', sub: 'Haus Vael · Feuer', fac: 'krone', art: 'varus',
+      hp: 25, gold: 22, aggr: 0.56, loc: 'palast',
+      quote: '„Niemand betritt Aschenstadt ungemustert. Zeigt eure Stärke.“',
+      deck: { burgwache: 3, schildtraeger_vael: 3, schildwache: 3, schwertkaempfer: 3, zoll_sold: 2, zollreiter: 2, kronenbrand: 2, streitkolben: 1, reisender: 3, wein: 2 }
+    },
+    markt_syndikat: {
+      id: 'markt_syndikat', name: 'Markt-Syndikat', sub: 'Gilde & Zahlhaus · Stahl', fac: 'gilde', art: 'beraterin',
+      hp: 25, gold: 23, aggr: 0.55, loc: 'palast',
+      quote: '„Der Große Markt gehört den Kontoren — nicht den Straßenläufern.“',
+      deck: { schuldschein_bote: 3, kontorwaechter: 3, zollpruefer: 3, pfandleiher: 2, hafenmeister: 2, kontor_armbrust: 2, eintreiber_gilde: 2, zahlmeister: 2, handelsvertrag: 2, messinghammer: 1, kontorpanzer: 1, wein: 1 }
+    },
+    vessa_duell: {
+      id: 'vessa_duell', name: 'Vessa, Dirnenwirtin', sub: 'Gasse · Rote Tür · Schatten', fac: 'gasse', art: 'vessa',
+      hp: 25, gold: 24, aggr: 0.58, loc: 'palast',
+      quote: '„Hinter der Roten Tür kostet ein Blick mehr als anderswo ein Schwert.“',
+      deck: { falschspieler: 3, pluenderer_gasse: 3, schuldeintreiber: 3, kurtisane: 3, sabeth: 1, schmuggler_vertrag: 2, fluestern: 3, schuldbuch: 2, grabesschuld: 2, wein: 2 }
+    },
+    eld_tempel: {
+      id: 'eld_tempel', name: 'Eld, Glöckner der Stadt', sub: 'Stille Glocke · Licht', fac: 'tempel', art: 'eld',
+      hp: 25, gold: 25, aggr: 0.48, loc: 'palast',
+      quote: '„Wer unreinen Herzens in die Stadt tritt, muss vor der Glocke bestehen.“',
+      deck: { novizin: 3, glockenwaechter: 3, tempelwaechter_wall: 3, glocken_rueckhalt: 3, lichttraeger: 2, ilwe: 2, beichte: 2, geweihtes_licht: 2, silberschloss: 1, silberbrust: 1, reisender: 2 }
+    },
+    dorian_elite: {
+      id: 'dorian_elite', name: 'Ser Dorian Faulk', sub: 'Elite · Haus Vael · Feuer', fac: 'krone', art: 'dorian',
+      hp: 25, gold: 34, aggr: 0.62, loc: 'palast', elite: true,
+      specialRule: { id: 'elite_sturm', name: 'Garde-Sturm', badge: 'Elite-Regel · Alle Züge', text: 'Alle gegnerischen Wesen mit Kosten ≤ 2 erhalten beim Ausspielen +1/+0 bis Zugende.' },
+      quote: '„Ich kündige mich selten an. Das spart uns beiden eine Lüge.“',
+      deck: { burgwache: 3, schildtraeger_vael: 3, schwertkaempfer: 3, zoll_sold: 3, wachposten: 2, grenzwaechter: 2, dorian: 2, kronenbrand: 2, streitkolben: 1, aschenkrone_eq: 1, glutring: 1, wein: 1 }
+    },
+    harn_palast: {
+      id: 'harn_palast', name: 'Burgvogt Harn', sub: 'Haus Vael · Stadtgarde', fac: 'krone', art: 'harn',
+      hp: 25, gold: 28, aggr: 0.56, loc: 'palast',
+      quote: '„Ihr steht auf der Straße des Königs. Versucht, sie nicht schmutzig zu machen.“',
+      deck: { burgwache: 3, schildtraeger_vael: 3, schildwache: 3, zoll_sold: 3, zollreiter: 2, grenzwaechter: 2, harn: 2, kronenbrand: 2, streitkolben: 1, aschenkrone_eq: 1, reisender: 2 }
+    },
+    spiegelnde_katakomben: {
+      id: 'spiegelnde_katakomben', name: 'Die Spiegelnde', sub: 'Katakomben · Geheimkult-Schwelle', fac: 'kult', art: 'spiegelnde',
+      hp: 25, gold: 28, aggr: 0.58, loc: 'palast',
+      quote: '„Unter dem Tempel, unter der Burg, unter jedem Eid — dort warten die Hände.“',
+      deck: { stiller_helfer: 3, blutdiener_kult: 3, keller_akolyth: 3, blutprediger: 2, schleier_schwester: 3, blut_verderbnis: 2, blutschwur: 2, aderlass: 2, blutkutte: 1, kultmaske: 1, wein: 2 }
+    },
+    vaelis_boss: {
+      id: 'vaelis_boss', name: 'Mutter Vaelis', sub: 'Boss · Gütige Hände (Blut-Kult)', fac: 'kult', art: 'vaelis',
+      hp: 25, gold: 45, aggr: 0.58, loc: 'palast', boss: true,
+      specialRule: { id: 'vaelis_blutkreis', name: 'Blutkreis', badge: 'Boss-Regel · Opfer & Zehrung', text: 'Jedes gefallene Wesen heilt Vaelis +1 Leben. Alle 3 Runden opfert sie ihr schwächstes Wesen (ab 2 Wesen) und ruft einen 3/3 Blutdiener.' },
+      quote: '„Die Stadt gehört dem Feuer nur bei Tag. In der Nacht gehören alle Hände uns.“',
+      deck: { stiller_helfer: 3, blutdiener_kult: 3, keller_akolyth: 3, blutprediger: 3, schleier_schwester: 2, opferwaechter: 2, roter_kelchtraeger: 2, blut_verderbnis: 2, blutschwur: 2, aderlass: 2, blutkutte: 1, kultmaske: 1 }
     }
   };
 
@@ -501,10 +794,75 @@
         { id: 'pakt', label: 'Am Grabstein lauschen', desc: 'Macht aus der Tiefe.', effect: 'Erhaltet Hauch des Verfalls + 12 Gold',
           res: 'Kalte Worte bleiben in eurem Kopf — stark, doch nicht ohne Preis.' }
       ]
+    },
+    /* ---- GEBIET II: DÜSTERWALD (Ereigniskette + Nebenquest) ---- */
+    hildes_baum: {
+      id: 'hildes_baum', title: 'Mutter Hildes Baum', place: 'Düsterwald · Alter Baum', art: 'loc_duesterwald',
+      text: 'Am großen Baum im Düsterwald hängt eure Spur aus Unterorten bereits in den Zweigen. Mutter Hilde Rinn prüft euer Wort und bietet Gastrecht der Fahrenden.',
+      choices: [
+        { id: 'fahrende', label: 'Gastrecht der Fahrenden', desc: 'Wind und Wege teilen.', effect: 'Erhaltet Windläufer + Rückenwind · +8 Gold (Kette: Fahrende-Gunst)',
+          res: 'Hilde knüpft ein ockerfarbenes Band an euren Mantel — die Straßen merken sich euren Namen.' },
+        { id: 'nebel', label: 'Dem Wald lauschen', desc: 'Stille Pakte im Nebel.', effect: 'Erhaltet Nebel-Wind (Kombo) + 6 Gold (Kette: Wald-Pakt)',
+          res: 'Zwischen den Wurzeln liegt eine kalte Klinge aus Nebel und Wind.' },
+        { id: 'gold', label: 'Weiterziehen ohne Bund', desc: 'Unabhängig bleiben.', effect: '+16 Gold',
+          res: 'Ihr nickt knapp und zieht weiter, den Beutel fester geschnürt.' }
+      ]
+    },
+    vergessene_kapelle: {
+      id: 'vergessene_kapelle', title: 'Die verborgene Kapelle', place: 'Düsterwald · Nebenzweig', art: 'loc_hexenhuette',
+      text: 'Abseits des Pfads entdeckt ihr rote Zeichen in altem Stein — ein heimlicher Zirkel der Gütigen Hände. Die Seherin Morwen Nachtweyd bittet euch, die Spur zu sichern.',
+      choices: [
+        { id: 'morwen_quest', label: 'Morwens Auftrag annehmen', desc: 'Die Kult-Spur aufdecken (Nebenquest).', effect: 'Seltener Held: Morwen Nachtweyd (Legendär) in den Stapel · Kette: Kult-Spur',
+          res: 'Morwen neigt den Kopf und legt ihre eigene Karte auf euren Stapel: „Sie reichen bis unter die Stadt.“' },
+        { id: 'kult_schwur', label: 'Das rote Zeichen untersuchen', desc: 'Verbotenes Wissen der Hände.', effect: 'Erhaltet Blutdiener + Blutschwur · +10 Gold',
+          res: 'Die Schrift brennt kurz in den Fingern — stark, doch ihr spürt kalte Blicke im Rücken.' }
+      ]
+    },
+    /* ---- GEBIET III: KREUZUNG / BERUM (Ereigniskette + Nebenquest) ---- */
+    wilder_wal_ev: {
+      id: 'wilder_wal_ev', title: 'Würfel im Wilden Wal', place: 'Berum · Gasthaus zum Wilden Wal', art: 'loc_wilder_wal',
+      text: 'Im Wilden Wal mischt Nessa Kühn die Becher, während Kontor-Agenten und Fahrende über eure Taten im Düsterwald flüstern.',
+      choices: [
+        { id: 'gilde_deal', label: 'Vertrag mit dem Kontor', desc: 'Sicheres Stahl-Bündnis.', effect: 'Erhaltet Handelsvertrag + Kontorwächter · +10 Gold (Kette: Gilde-Siegel)',
+          res: 'Ein Messingsiegel drückt sich ins Wachs — in Berum öffnen sich Türen schneller.' },
+        { id: 'schmuggler_deal', label: 'Mit den Schmugglern setzen', desc: 'Hoher Einsatz an den Docks.', effect: 'Erhaltet Hafenschmuggler (Kombo) + 14 Gold',
+          res: 'Die Würfel fallen leise, und eine versteckte Kiste wandert in euren Besitz.' }
+      ]
+    },
+    schmuggelkahn: {
+      id: 'schmuggelkahn', title: 'Der Schmuggelkahn an den Docks', place: 'Berum · Docks bei Nacht', art: 'loc_berum_docks',
+      text: 'Ein lautloser Kahn legt im Nebel an. Kael Morrow und Meister Fenwick streiten um eine versiegelte Kiste mit rotem Wachs — Lieferung für einen unbekannten Empfänger in Aschenstadt.',
+      choices: [
+        { id: 'kael_quest', label: 'Kael beim Abfangen helfen', desc: 'Nebenquest der Schleichwege.', effect: 'Seltener Held: Kael Morrow (Legendär) in den Stapel · +8 Gold',
+          res: 'Kael grinst aus dem Schatten: „Wenn ihr nach Aschenstadt geht, braucht ihr jemanden, der die Hintertüren kennt.“' },
+        { id: 'fenwick_quest', label: 'Die Kiste an Fenwick übergeben', desc: 'Nebenquest der Gilde.', effect: 'Seltener Held: Meister Fenwick Hollar (Legendär) in den Stapel · +8 Gold',
+          res: 'Fenwick bricht das rote Siegel und erblasst: „Die Gütigen Hände finanzieren sich über Berum.“' }
+      ]
+    },
+    /* ---- GEBIET IV: ASCHENSTADT (Ereigniskette Finale + Nebenquest) ---- */
+    ratskammer_ev: {
+      id: 'ratskammer_ev', title: 'Audienz in der Ratskammer', place: 'Aschenstadt · Palast', art: 'loc_ratskammer',
+      text: 'Die Stadtmächte von Aschenstadt — Aschenwacht, Stille Glocke und die Kontore — beraten über die verschwundenen Bürger. Eure früheren Entscheidungen aus Unterorten, Düsterwald und Berum wiegen hier schwer.',
+      choices: [
+        { id: 'wache_bund', label: 'Mit der Aschenwacht vorgehen', desc: 'Ordnung und Stahl gegen die Unterwanderung.', effect: 'Erhaltet Söldner-Zöllner (Kombo) + Aschenkrone (Ausrüstung) · +12 Gold',
+          res: 'Die Hauptleute salutieren knapp. Das Stadttor steht hinter euch.' },
+        { id: 'glocke_bund', label: 'Mit der Stillen Glocke läutern', desc: 'Schutz und Reinigung gegen den Kult.', effect: 'Erhaltet Dorf-Glöcknerin (Kombo) + Silberharnisch · +12 Gold',
+          res: 'Eld schlägt die kleine Handglocke an; ihr Klang legt sich schützend über euren Stapel.' }
+      ]
+    },
+    katakomben_ev: {
+      id: 'katakomben_ev', title: 'Flüstern in den Katakomben', place: 'Aschenstadt · Unter dem Tempel', art: 'loc_katakomben',
+      text: 'Unter dem Pflaster von Aschenstadt öffnen sich rote Kerzenkreise. Hauptmann Varus Hagen wartet am Eingang — bereit, den verborgenen Kult der Gütigen Hände ein für alle Mal zu stellen.',
+      choices: [
+        { id: 'varus_quest', label: 'Mit Varus hinabsteigen', desc: 'Nebenquest der Aschenwacht.', effect: 'Seltener Held: Varus Hagen, Aschenwacht (Legendär) in den Stapel',
+          res: 'Varus zieht die Klinge: „Zeigen wir Mutter Vaelis, dass Aschenstadt nicht dem Blut gehört.“' },
+        { id: 'blut_relikt', label: 'Das Kult-Ornat an sich nehmen', desc: 'Feuer mit Blut bekämpfen.', effect: 'Erhaltet Blut-Nekromantin (Kombo) + Kult-Gewand · +15 Gold',
+          res: 'Ihr nutzt die eigenen Mittel des Kults gegen seine Anführerin.' }
+      ]
     }
   };
 
-  /* 2 Händler im Gebiet I */
+  /* Händler aller 4 Gebiete */
   var SHOPS = {
     maera: {
       id: 'maera', keeper: 'Maera', greeting: 'Seid willkommen, Reisende. Wärmt euch und seht euch in Ruhe um.', name: 'Maeras Schenke', sub: 'Händlerin · Gasse, Nebel & Neutral', art: 'maera',
@@ -515,9 +873,40 @@
       id: 'branna', keeper: 'Branna', smith: true, unlockStep: 3, greeting: 'Tretet ans Feuer. Ich schärfe eure Karten und biete guten Stahl.', name: 'Brannas Schmiede', sub: 'Schmiedin · Ausrüstung, Stahl, Feuer & Erde', art: 'branna',
       quote: '„Guter Stahl verzeiht keinen Zauderer. Legt an, was euch trägt.“',
       facs: ['soeldner', 'krone', 'rat', 'tempel', 'n'],
-      equipBias: true
+      equipBias: true, region: 'unterorten'
+    },
+    yara: {
+      id: 'yara', keeper: 'Yara Dunkelquell', greeting: 'Kräuter, Geschichten und Karten der Straßen — sucht euch aus, was euch trägt.', name: 'Yaras Kräuterkarren', sub: 'Händlerin · Fahrende, Nebel & Dorfrat', art: 'tarsa',
+      quote: '„Im Düsterwald überlebt, wer leicht reist und früh sieht.“',
+      facs: ['fahrende', 'nebel', 'rat', 'n'], region: 'duesterwald'
+    },
+    brannoc: {
+      id: 'brannoc', keeper: 'Brannoc', smith: true, unlockStep: 3, greeting: 'Waldstahl und geschärfte Karten — legt auf den Amboss, was besser werden soll.', name: 'Brannocs Waldschmiede', sub: 'Schmied · Ausrüstung, Fahrende & Stahl', art: 'brannoc',
+      quote: '„Ein guter Schmied folgt den Straßen, nicht den Mauern.“',
+      facs: ['fahrende', 'soeldner', 'rat', 'n'], equipBias: true, region: 'duesterwald'
+    },
+    fenwick_shop: {
+      id: 'fenwick_shop', keeper: 'Meister Fenwick', greeting: 'Willkommen im Kontor von Berum. Solide Verträge, faire Preise.', name: 'Fenwicks Kontor', sub: 'Händler · Gilde, Fahrende & Neutral', art: 'fenwick',
+      quote: '„Ein kluger Handel spart drei Kämpfe.“',
+      facs: ['gilde', 'fahrende', 'n'], region: 'kreuzung'
+    },
+    pell: {
+      id: 'pell', keeper: 'Pell Wurz', smith: true, unlockStep: 3, greeting: 'Verpfändeter Stahl und geschliffene Klingen — gegen gutes Gold werte ich auf.', name: 'Pells Pfandschmiede', sub: 'Schmied · Gilde, Gasse & Ausrüstung', art: 'kragenherr',
+      quote: '„Alles hat einen Wert. Manches erst, wenn man es härtet.“',
+      facs: ['gilde', 'gasse', 'soeldner', 'n'], equipBias: true, region: 'kreuzung'
+    },
+    kassian: {
+      id: 'kassian', keeper: 'Kassian', smith: true, greeting: 'Der beste Stahl von Aschenstadt — und ein Amboss für eure stärksten Karten.', name: 'Kassians Waffenmarkt', sub: 'Waffenmeister & Schmied · Haus Vael, Stahl & Licht', art: 'kassian',
+      quote: '„Für die Stadt oder gegen das Dunkel — guter Stahl fragt nicht.“',
+      facs: ['krone', 'soeldner', 'tempel', 'gilde', 'n'], equipBias: true, region: 'aschenstadt'
+    },
+    vessa_shop: {
+      id: 'vessa_shop', keeper: 'Vessa', unlockStep: 3, greeting: 'Tretet ein. Hinter der Roten Tür gibt es Karten, die kein Markt führt.', name: 'Vessas Salon', sub: 'Händlerin · Gasse, Blut-Kult & Seltenes', art: 'vessa',
+      quote: '„Geheimnisse sind die einzige Währung, die nie an Wert verliert.“',
+      facs: ['gasse', 'kult', 'nekro', 'nebel'], region: 'aschenstadt'
     }
   };
+  SHOPS.maera.region = 'unterorten';
 
   /* Pfad-Schritte in Gebiet I: 2 Ereignisse, 7 Kämpfe + Boss = 8 Begegnungen (ca. 30–45 Min) */
   var STEPS = [
@@ -533,7 +922,132 @@
     { id: 'boss', kind: 'boss',  enemy: 'morhild',        label: 'Endkampf: Morhild Aschgebein (Nekromanten)' }
   ];
 
+  var REGION_ORDER = ['unterorten', 'duesterwald', 'kreuzung', 'aschenstadt'];
+  var REGIONS = {
+    unterorten: {
+      id: 'unterorten', num: 'I', name: 'Unterorten & Umland', sub: 'Dorf, Nebelpfad & Krypta', art: 'map_umland',
+      hint: 'Startgebiet — 8 Begegnungen, 2 Händler, 2 Ereignisse.',
+      shops: ['maera', 'branna'], steps: STEPS,
+      road: 'M 71 11 Q 80 22, 86 32 Q 72 28, 58 30 Q 69 36, 70 48 Q 60 47, 49 40 Q 44 30, 48 20 Q 36 12, 25 17 Q 29 40, 48 84 Q 37 76, 28 67 Q 18 63, 12 52',
+      marks: [
+        { id: 'ev1',    kind: 'event', eventId: 'wolf_am_pfad',   step: 0, x: 71, y: 11, name: 'Der Wolf am Pfad', place: 'Unterorten' },
+        { id: 'maera',  kind: 'shop',  shopId: 'maera',           step: -1, x: 78, y: 55, name: 'Maeras Schenke', place: 'Händlerin' },
+        { id: 'f1',     kind: 'fight', enemy: 'taschendiebin',    step: 1, x: 86, y: 32, name: 'Gassenbande', place: 'Dorfweg' },
+        { id: 'f2',     kind: 'fight', enemy: 'russwolf',         step: 2, x: 58, y: 30, name: 'Der Rußwolf', place: 'Nebelpfad' },
+        { id: 'f3',     kind: 'fight', enemy: 'tamsin',           step: 3, x: 70, y: 48, name: 'Tamsin', place: 'Unterorten' },
+        { id: 'ev2',    kind: 'event', eventId: 'wegkreuz',       step: 4, x: 49, y: 40, name: 'Am Wegkreuz', place: 'Kreuzung' },
+        { id: 'branna', kind: 'shop',  shopId: 'branna',          step: -2, x: 63, y: 63, name: 'Brannas Schmiede', place: 'Schmiedin' },
+        { id: 'f4',     kind: 'fight', enemy: 'jorina',           step: 5, x: 48, y: 20, name: 'Jorina', place: 'Nebelpfad' },
+        { id: 'f5',     kind: 'fight', enemy: 'rika',             step: 6, x: 25, y: 17, name: 'Rika Stahl', place: 'Knochenfeld' },
+        { id: 'f6',     kind: 'fight', enemy: 'edrik',            step: 7, x: 48, y: 84, name: 'Hauptmann Edrik', place: 'Stadttor' },
+        { id: 'f7',     kind: 'fight', enemy: 'graumann',         step: 8, x: 28, y: 67, name: 'Graumann', place: 'Krypta-Vorhalle' },
+        { id: 'boss',   kind: 'boss',  enemy: 'morhild',          step: 9, x: 12, y: 52, name: 'Morhild Aschgebein', place: 'Die Krypta' }
+      ]
+    },
+    duesterwald: {
+      id: 'duesterwald', num: 'II', name: 'Düsterwald', sub: 'Fahrende, Nebelbund & verborgener Zirkel', art: 'map_duesterwald',
+      hint: 'Wird nach dem Sieg über Morhild Aschgebein (Gebiet I) freigeschaltet.',
+      shops: ['yara', 'brannoc'],
+      steps: [
+        { id: 'd_ev1',  kind: 'event', eventId: 'hildes_baum',        label: 'Ereignis I: Mutter Hildes Baum' },
+        { id: 'd_f1',   kind: 'fight', enemy: 'fahrende_trupp',       label: 'Begegnung I: Fahrende Wegelagerer' },
+        { id: 'd_f2',   kind: 'fight', enemy: 'nebelrudel',           label: 'Begegnung II: Nebelrudel' },
+        { id: 'd_f3',   kind: 'fight', enemy: 'elfenwacht_duell',     label: 'Begegnung III: Wächter im Dickicht' },
+        { id: 'd_ev2',  kind: 'event', eventId: 'vergessene_kapelle', label: 'Ereignis II: Die verborgene Kapelle' },
+        { id: 'd_f4',   kind: 'fight', enemy: 'gorm_kettler',         label: 'Begegnung IV: Gorm Kettler' },
+        { id: 'd_f5',   kind: 'fight', enemy: 'glashexe_elite',       label: 'Elite: Die Glashexe' },
+        { id: 'd_f6',   kind: 'fight', enemy: 'kult_wald',            label: 'Begegnung VI: Verborgener Waldzirkel' },
+        { id: 'd_f7',   kind: 'fight', enemy: 'ailsa_wind',           label: 'Begegnung VII: Ailsa, Windläuferin' },
+        { id: 'd_boss', kind: 'boss',  enemy: 'hella_boss',           label: 'Endkampf: Hella, Frau im Wald' }
+      ],
+      road: 'M 14 78 Q 25 68, 32 58 Q 42 66, 52 54 Q 44 42, 36 30 Q 52 24, 65 32 Q 72 46, 62 64 Q 76 70, 84 52 Q 86 34, 78 18',
+      marks: [
+        { id: 'd_ev1',  kind: 'event', eventId: 'hildes_baum',        step: 0, x: 14, y: 78, name: 'Mutter Hildes Baum', place: 'Waldrand' },
+        { id: 'yara',   kind: 'shop',  shopId: 'yara',                step: -1, x: 24, y: 46, name: 'Yaras Kräuterkarren', place: 'Händlerin' },
+        { id: 'd_f1',   kind: 'fight', enemy: 'fahrende_trupp',       step: 1, x: 32, y: 58, name: 'Fahrende Wegelagerer', place: 'Waldstraße' },
+        { id: 'd_f2',   kind: 'fight', enemy: 'nebelrudel',           step: 2, x: 52, y: 54, name: 'Nebelrudel', place: 'Moospfad' },
+        { id: 'd_f3',   kind: 'fight', enemy: 'elfenwacht_duell',     step: 3, x: 36, y: 30, name: 'Wächter im Dickicht', place: 'Tiefenwald' },
+        { id: 'd_ev2',  kind: 'event', eventId: 'vergessene_kapelle', step: 4, x: 52, y: 24, name: 'Verborgene Kapelle', place: 'Nebenpfad' },
+        { id: 'brannoc',kind: 'shop',  shopId: 'brannoc',             step: -2, x: 46, y: 72, name: 'Brannocs Waldschmiede', place: 'Schmied' },
+        { id: 'd_f4',   kind: 'fight', enemy: 'gorm_kettler',         step: 5, x: 65, y: 32, name: 'Gorm Kettler', place: 'Lichtung' },
+        { id: 'd_f5',   kind: 'fight', enemy: 'glashexe_elite',       step: 6, x: 62, y: 64, name: 'Elite: Glashexe', place: 'Scherbenmoor' },
+        { id: 'd_f6',   kind: 'fight', enemy: 'kult_wald',            step: 7, x: 84, y: 52, name: 'Verborgener Zirkel', place: 'Obsidianufer' },
+        { id: 'd_f7',   kind: 'fight', enemy: 'ailsa_wind',           step: 8, x: 86, y: 34, name: 'Ailsa, Windläuferin', place: 'Wipfelweg' },
+        { id: 'd_boss', kind: 'boss',  enemy: 'hella_boss',           step: 9, x: 78, y: 18, name: 'Hella, Frau im Wald', place: 'Hexenhütte' }
+      ]
+    },
+    kreuzung: {
+      id: 'kreuzung', num: 'III', name: 'Kreuzung (Berum)', sub: 'Gilde, Zahlhaus & Schmuggler', art: 'map_kreuzung',
+      hint: 'Wird nach dem Sieg über Hella, Frau im Wald (Gebiet II) freigeschaltet.',
+      shops: ['fenwick_shop', 'pell'],
+      steps: [
+        { id: 'k_ev1',  kind: 'event', eventId: 'wilder_wal_ev',       label: 'Ereignis I: Würfel im Wilden Wal' },
+        { id: 'k_f1',   kind: 'fight', enemy: 'berum_schmuggler',      label: 'Begegnung I: Fischmarkt-Schmuggler' },
+        { id: 'k_f2',   kind: 'fight', enemy: 'fips_bande',            label: 'Begegnung II: Fips Lerchenbande' },
+        { id: 'k_f3',   kind: 'fight', enemy: 'nessa_kuehn',           label: 'Begegnung III: Nessa Kühn' },
+        { id: 'k_ev2',  kind: 'event', eventId: 'schmuggelkahn',       label: 'Ereignis II: Der Schmuggelkahn' },
+        { id: 'k_f4',   kind: 'fight', enemy: 'hafenwache_berum',      label: 'Begegnung IV: Hafenwache von Berum' },
+        { id: 'k_f5',   kind: 'fight', enemy: 'kael_elite',            label: 'Elite: Kael Morrows Kapercrew' },
+        { id: 'k_f6',   kind: 'fight', enemy: 'zins_eintreiber_enc',   label: 'Begegnung VI: Kontor-Eintreiber' },
+        { id: 'k_f7',   kind: 'fight', enemy: 'kult_berum',            label: 'Begegnung VII: Unterwanderte Loge' },
+        { id: 'k_boss', kind: 'boss',  enemy: 'lothar_brem_boss',      label: 'Endkampf: Vater Lothar Brem' }
+      ],
+      road: 'M 18 28 Q 30 34, 38 46 Q 50 38, 60 30 Q 68 44, 58 58 Q 44 64, 32 72 Q 52 78, 70 72 Q 82 60, 84 40 Q 78 24, 86 18',
+      marks: [
+        { id: 'k_ev1',  kind: 'event', eventId: 'wilder_wal_ev',       step: 0, x: 18, y: 28, name: 'Wilder Wal', place: 'Gasthaus' },
+        { id: 'fenwick_shop', kind: 'shop', shopId: 'fenwick_shop',    step: -1, x: 46, y: 22, name: 'Fenwicks Kontor', place: 'Händler' },
+        { id: 'k_f1',   kind: 'fight', enemy: 'berum_schmuggler',      step: 1, x: 38, y: 46, name: 'Fischmarkt-Schmuggler', place: 'Fischmarkt' },
+        { id: 'k_f2',   kind: 'fight', enemy: 'fips_bande',            step: 2, x: 60, y: 30, name: 'Fips Lerchenbande', place: 'Zentralplatz' },
+        { id: 'k_f3',   kind: 'fight', enemy: 'nessa_kuehn',           step: 3, x: 58, y: 58, name: 'Nessa Kühn', place: 'Hafengasse' },
+        { id: 'k_ev2',  kind: 'event', eventId: 'schmuggelkahn',       step: 4, x: 32, y: 72, name: 'Schmuggelkahn', place: 'Docks' },
+        { id: 'pell',   kind: 'shop',  shopId: 'pell',                 step: -2, x: 22, y: 56, name: 'Pells Pfandschmiede', place: 'Schmied' },
+        { id: 'k_f4',   kind: 'fight', enemy: 'hafenwache_berum',      step: 5, x: 52, y: 78, name: 'Hafenwache', place: 'Kai' },
+        { id: 'k_f5',   kind: 'fight', enemy: 'kael_elite',            step: 6, x: 70, y: 72, name: 'Elite: Kapercrew', place: 'Schmugglerbucht' },
+        { id: 'k_f6',   kind: 'fight', enemy: 'zins_eintreiber_enc',   step: 7, x: 84, y: 40, name: 'Kontor-Eintreiber', place: 'Handelshof' },
+        { id: 'k_f7',   kind: 'fight', enemy: 'kult_berum',            step: 8, x: 78, y: 24, name: 'Unterwanderte Loge', place: 'Anwesen' },
+        { id: 'k_boss', kind: 'boss',  enemy: 'lothar_brem_boss',      step: 9, x: 86, y: 18, name: 'Vater Lothar Brem', place: 'Zahlhaus-Kontor' }
+      ]
+    },
+    aschenstadt: {
+      id: 'aschenstadt', num: 'IV', name: 'Aschenstadt', sub: 'Stadtmächte & verborgener Blut-Kult', art: 'map_aschenstadt',
+      hint: 'Wird nach dem Sieg über Vater Lothar Brem (Gebiet III) freigeschaltet.',
+      shops: ['kassian', 'vessa_shop'],
+      steps: [
+        { id: 'a_ev1',  kind: 'event', eventId: 'ratskammer_ev',         label: 'Ereignis I: Audienz in der Ratskammer' },
+        { id: 'a_f1',   kind: 'fight', enemy: 'stadtwache_nordtor',      label: 'Begegnung I: Aschenwacht am Nordtor' },
+        { id: 'a_f2',   kind: 'fight', enemy: 'markt_syndikat',          label: 'Begegnung II: Markt-Syndikat' },
+        { id: 'a_f3',   kind: 'fight', enemy: 'vessa_duell',             label: 'Begegnung III: Vessa, Dirnenwirtin' },
+        { id: 'a_ev2',  kind: 'event', eventId: 'katakomben_ev',         label: 'Ereignis II: Flüstern in den Katakomben' },
+        { id: 'a_f4',   kind: 'fight', enemy: 'eld_tempel',              label: 'Begegnung IV: Eld, Glöckner' },
+        { id: 'a_f5',   kind: 'fight', enemy: 'dorian_elite',            label: 'Elite: Ser Dorian Faulk' },
+        { id: 'a_f6',   kind: 'fight', enemy: 'harn_palast',             label: 'Begegnung VI: Burgvogt Harn' },
+        { id: 'a_f7',   kind: 'fight', enemy: 'spiegelnde_katakomben',   label: 'Begegnung VII: Die Spiegelnde' },
+        { id: 'a_boss', kind: 'boss',  enemy: 'vaelis_boss',             label: 'Endkampf: Mutter Vaelis (Gütige Hände)' }
+      ],
+      road: 'M 16 74 Q 28 66, 36 56 Q 48 64, 56 50 Q 44 38, 34 26 Q 52 20, 66 28 Q 76 42, 68 62 Q 82 70, 86 50 Q 84 30, 74 16',
+      marks: [
+        { id: 'a_ev1',  kind: 'event', eventId: 'ratskammer_ev',         step: 0, x: 16, y: 74, name: 'Ratskammer', place: 'Palast' },
+        { id: 'kassian',kind: 'shop',  shopId: 'kassian',                step: -1, x: 26, y: 44, name: 'Kassians Waffenmarkt', place: 'Schmied' },
+        { id: 'a_f1',   kind: 'fight', enemy: 'stadtwache_nordtor',      step: 1, x: 36, y: 56, name: 'Aschenwacht', place: 'Nordtor' },
+        { id: 'a_f2',   kind: 'fight', enemy: 'markt_syndikat',          step: 2, x: 56, y: 50, name: 'Markt-Syndikat', place: 'Großer Markt' },
+        { id: 'a_f3',   kind: 'fight', enemy: 'vessa_duell',             step: 3, x: 34, y: 26, name: 'Vessa', place: 'Rote Tür' },
+        { id: 'a_ev2',  kind: 'event', eventId: 'katakomben_ev',         step: 4, x: 52, y: 20, name: 'Katakomben-Spur', place: 'Unter dem Tempel' },
+        { id: 'vessa_shop', kind: 'shop', shopId: 'vessa_shop',          step: -2, x: 46, y: 74, name: 'Vessas Salon', place: 'Händlerin' },
+        { id: 'a_f4',   kind: 'fight', enemy: 'eld_tempel',              step: 5, x: 66, y: 28, name: 'Eld, Glöckner', place: 'Tempel' },
+        { id: 'a_f5',   kind: 'fight', enemy: 'dorian_elite',            step: 6, x: 68, y: 62, name: 'Elite: Ser Dorian', place: 'Garde-Hof' },
+        { id: 'a_f6',   kind: 'fight', enemy: 'harn_palast',             step: 7, x: 86, y: 50, name: 'Burgvogt Harn', place: 'Aschenburg' },
+        { id: 'a_f7',   kind: 'fight', enemy: 'spiegelnde_katakomben',   step: 8, x: 84, y: 30, name: 'Die Spiegelnde', place: 'Spiegelkammer' },
+        { id: 'a_boss', kind: 'boss',  enemy: 'vaelis_boss',             step: 9, x: 74, y: 16, name: 'Mutter Vaelis', place: 'Blutkreis-Gewölbe' }
+      ]
+    }
+  };
+
   var START_HP = 25;
+  var DIFFICULTIES = {
+    leicht: { id: 'leicht', name: 'Leicht', desc: 'Klassische Gegner-KI, keine Startboni für Gegner. Entspricht dem bisherigen Einstieg.' },
+    normal: { id: 'normal', name: 'Normal', desc: 'Kluge Gegner-KI (Reihen, Blocker, Ortswirkung, schnelle Zauber); +1 Startkarte ab Gebiet II / Elite / Boss; ab Gebiet III 1. Karte −1 Asche.' },
+    schwer: { id: 'schwer', name: 'Schwer', desc: 'Schärfste KI, immer +1 Gegner-Startkarte & 1. Karte −1 Asche; ab Gebiet II/Elite/Boss zusätzlich +1 Asche in Runde 1. Leben bleibt immer 25.' }
+  };
   var PRICE  = { 1: 5, 2: 9, 3: 15, 4: 22 };
   var UPCOST = { 1: 20, 2: 30, 3: 44, 4: 60 };
   var UPSTEP = 5;
@@ -542,8 +1056,8 @@
     FACTIONS: FACTIONS, KEYWORDS: KEYWORDS, LOCATIONS: LOCATIONS,
     VCHAINS: VCHAINS, SBCHAIN: SBCHAIN,
     CARDS: CARDS, HEROES: HEROES, ENEMIES: ENEMIES,
-    EVENTS: EVENTS, SHOPS: SHOPS, STEPS: STEPS,
+    EVENTS: EVENTS, SHOPS: SHOPS, STEPS: STEPS, REGIONS: REGIONS, REGION_ORDER: REGION_ORDER,
     EQ_SETS: EQ_SETS, ELEM_REACTIONS: ELEM_REACTIONS,
-    PRICE: PRICE, UPCOST: UPCOST, UPSTEP: UPSTEP, START_GOLD: 20, START_HP: START_HP
+    DIFFICULTIES: DIFFICULTIES, PRICE: PRICE, UPCOST: UPCOST, UPSTEP: UPSTEP, START_GOLD: 20, START_HP: START_HP
   };
 })(typeof window !== 'undefined' ? window : global);

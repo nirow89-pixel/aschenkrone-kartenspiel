@@ -156,7 +156,11 @@
       // Ortswirkungen (passiv)
       if (st && st.loc) {
         var el = E.elemOf(i), lid = st.loc.id;
-        if (lid === 'lehmboden') { if (el === 'Erde') s.def += 1; if (el === 'Feuer') s.atk -= 1; }
+        if (lid === 'lehmboden') { if (el === 'Erde') s.def += 1; if (el === 'Feuer' && !E.hasKw(i, 'weglos', side, st)) s.atk -= 1; }
+        else if (lid === 'dichter_nebel') { if (el === 'Eis/Wasser') s.def += 1; else if (!E.hasKw(i, 'schweben', side, st) && !E.hasKw(i, 'schleier', side, st) && !E.hasKw(i, 'fernsicht', side, st) && !E.hasKw(i, 'weglos', side, st)) s.atk -= 1; }
+        else if (lid === 'salziger_wind') { if (el === 'Luft' || E.hasKw(i, 'schweben', side, st)) s.atk += 1; if (el === 'Feuer' && !E.hasKw(i, 'weglos', side, st)) s.atk -= 1; }
+        else if (lid === 'stadttor_zoll') { if (el === 'Stahl' || el === 'Feuer') s.def += 1; }
+        else if (lid === 'katakomben_blut') { if (el === 'Blut') s.atk += 1; if (el === 'Licht') s.def += 1; }
         else if (lid === 'treibender_nebel' && el === 'Eis/Wasser') s.atk += 1;
         else if (lid === 'vereister_boden' && el === 'Eis/Wasser') s.def += 1;
         else if (lid === 'verstreute_gebeine' && el === 'Stahl') s.def += 1;
@@ -200,7 +204,11 @@
     var st = {
       seed: o.seed || 1, rState: o.seed || 1, log: [], over: null, turn: 0,
       active: 'p', phase: 'main', uidn: 500, extraWin: o.extraWin || null, specialRule: o.specialRule || null,
-      aggr: o.aggr == null ? 0.55 : o.aggr, talent: o.talent || null
+      aggr: o.aggr == null ? 0.55 : o.aggr, talent: o.talent || null,
+      difficulty: o.difficulty || 'normal',
+      regionIdx: o.regionIdx || 0,
+      isElite: !!o.elite,
+      isBoss: !!o.boss
     };
     var locList = D.LOCATIONS[o.locKey || 'unterorten'] || D.LOCATIONS.unterorten;
     var locIdx = o.locIdx != null ? o.locIdx % locList.length : Math.floor(rnd(st) * locList.length);
@@ -208,7 +216,8 @@
     st.p = mkSide('p', o.playerName || 'Ihr', o.playerHp || START_HP, o.playerWill != null ? o.playerWill : 3, o.playerDeck, st, o.pref);
     st.e = mkSide('e', o.enemyName || 'Gegner', o.enemyHp || START_HP, o.enemyWill != null ? o.enemyWill : 3, o.enemyDeck, st, []);
     draw(st, 'p', 5 + (o.talent === 'wegkunde' ? 1 : 0));
-    draw(st, 'e', 4);
+    var eExtraDraw = (st.difficulty === 'schwer') ? 1 : ((st.difficulty === 'normal' && (st.regionIdx >= 1 || st.isElite || st.isBoss)) ? 1 : 0);
+    draw(st, 'e', 4 + eExtraDraw);
     // Boss-Zusatzbedingung: z.B. Grabwächter auf Gegnerfeld
     if (st.extraWin && st.extraWin.kind === 'killUnit' && C[st.extraWin.cardId]) {
       st.e.board.push({ uid: 'boss_tgt', id: st.extraWin.cardId, lvl: 0, dmg: 0, fresh: false, exhausted: false, verfall: 0, origOwner: 'e' });
@@ -364,6 +373,12 @@
       s.boneAshUsed = true; s.ash += 1;
       log(st, 'Verstreute Gebeine: ' + s.name + ' erhält +1 Asche.');
     }
+    // Unterwandert (Gütige Hände Geheimkult)
+    if (!banished && E.hasKw(i, 'unterwandert', s, st)) {
+      healSide(st, k, 2);
+      addCorr(st, opp(k), 1);
+      log(st, 'Unterwandert: ' + C[i.id].name + ' heilt +2 Leben und gibt ' + st[opp(k)].name + ' +1 Korruption.');
+    }
     // Letztes Wort (nicht bei Verbannung)
     if (!banished && C[i.id].onDeath) {
       runFx(st, k, C[i.id].onDeath, { inst: i });
@@ -497,6 +512,46 @@
         case 'drawIfEq':
           if (s.equips.length > 0) { draw(st, k, v); log(st, s.name + ' zieht 1 Karte (Ausrüstung).'); }
           break;
+        case 'comboDraw': {
+          var cf = f[1];
+          if (s.board.some(function (u) { return E.facOf(u) === cf; }) || (cf === 'gasse' && o.debt > 0)) {
+            draw(st, k, 1); log(st, 'Kombo-Bonus: ' + s.name + ' zieht 1 Karte.');
+          }
+          break;
+        }
+        case 'comboBuffSelf': {
+          var cf2 = f[1];
+          if (ctx.inst && s.board.some(function (u) { return u.uid !== ctx.inst.uid && (E.facOf(u) === cf2 || (cf2 === 'soeldner' && E.elemOf(u) === 'Stahl')); })) {
+            ctx.inst.ba = (ctx.inst.ba || 0) + rv(f[2], ctx);
+            ctx.inst.bd = (ctx.inst.bd || 0) + rv(f[3], ctx);
+            log(st, 'Kombo-Bonus: ' + C[ctx.inst.id].name + ' erhält +' + rv(f[2], ctx) + '/+' + rv(f[3], ctx) + '.');
+          }
+          break;
+        }
+        case 'comboBuffAll': {
+          var cf3 = f[1];
+          if (s.board.some(function (u) { return E.facOf(u) === cf3 || (cf3 === 'rat' && E.elemOf(u) === 'Erde'); })) {
+            s.board.forEach(function (u) { u.ba = (u.ba || 0) + rv(f[2], ctx); u.bd = (u.bd || 0) + rv(f[3], ctx); });
+            log(st, 'Kombo-Bonus: Alle eigenen Wesen erhalten +' + rv(f[2], ctx) + '/+' + rv(f[3], ctx) + '.');
+          }
+          break;
+        }
+        case 'comboFrost': {
+          var cf4 = f[1];
+          if (s.board.some(function (u) { return E.facOf(u) === cf4 || E.elemOf(u) === 'Eis/Wasser'; }) && o.board.length) {
+            var ft = o.board.filter(function (u) { return !u.frozen; })[0] || o.board[0];
+            ft.frozen = 1; ft.exhausted = true;
+            log(st, 'Kombo-Bonus: Frost auf ' + C[ft.id].name + '.');
+          }
+          break;
+        }
+        case 'comboCorr': {
+          var cf5 = f[1];
+          if (s.board.some(function (u) { return E.facOf(u) === cf5 || E.elemOf(u) === 'Verderbnis'; })) {
+            addCorr(st, ok, rv(f[2], ctx) || 1);
+          }
+          break;
+        }
         case 'reinigung': {
           addCorr(st, k, -1);
           s.board.forEach(function (u) {
@@ -597,7 +652,13 @@
     if (s.played === 0 && o.board.some(function (i) { return E.hasKw(i, 'zoll', o, st); })) c += 1;
     if (st.loc) {
       if (st.loc.id === 'feuerschalen' && b.elem === 'Feuer' && !s.fireUsed) c = Math.max(0, c - 1);
-      if (st.loc.id === 'zoll_stadttor' && s.played === 0 && (b.cost || 0) >= 4) c += 1;
+      if ((st.loc.id === 'zoll_stadttor' || st.loc.id === 'stadttor_zoll') && s.played === 0 && (b.cost || 0) >= 4) c += 1;
+    }
+    if (k === 'e') {
+      if (st.difficulty === 'schwer' && !s._diffDiscUsed) c = Math.max(0, c - 1);
+      else if (st.difficulty === 'normal' && !s._diffDiscUsed && (st.regionIdx >= 2 || (st.regionIdx >= 1 && (st.isElite || st.isBoss)))) c = Math.max(0, c - 1);
+    }
+    if (false) {
     }
     return c;
   };
@@ -647,7 +708,7 @@
     return kw.indexOf('fernsicht') >= 0 || kw.indexOf('fernkampf') >= 0 || kw.indexOf('schuetze') >= 0;
   };
   E.rowAllowsAttack = function (st, k, i) {
-    return !i.moved && (E.rowOf(i) === 'front' || E.isRanged(st, k, i));
+    return (!i.moved || E.hasKw(i, 'weglos', st[k], st)) && (E.rowOf(i) === 'front' || E.isRanged(st, k, i));
   };
   E.canCombatTarget = function (st, defKey, target) {
     if (!target || st[defKey].board.indexOf(target) < 0) return false;
@@ -725,6 +786,7 @@
       tgt = pool.filter(function (i) { return i.uid === tgtUid; })[0];
       if (!tgt) return { ok: false, why: 'Ungültiges Ziel (evtl. Bannfest).' };
     }
+    if (k === 'e' && !s._diffDiscUsed && (st.difficulty === 'schwer' || (st.difficulty === 'normal' && (st.regionIdx >= 2 || (st.regionIdx >= 1 && (st.isElite || st.isBoss)))))) s._diffDiscUsed = true;
     s.ash -= chk.cost; s.played++;
     if (b.elem === 'Feuer') s.fireUsed = true;
     s.hand.splice(ix, 1);
@@ -733,6 +795,30 @@
     if (b.price) {
       s.will = Math.max(0, s.will - b.price);
       log(st, s.name + ' zahlt Preis ' + b.price + ' (Wille jetzt ' + s.will + ').');
+    }
+    // Hingabe (Blut-Kult): kostet 2 eigenes Leben beim Ausspielen
+    if (E.hasKw(inst, 'hingabe', s, st)) {
+      s.hp -= 2;
+      log(st, s.name + ' zahlt Hingabe (−2 Leben, jetzt ' + s.hp + ').');
+    }
+    // Pfand (Zahlhaus): sofort +2 Asche, nächster Zug −1 Asche Zins
+    if (E.hasKw(inst, 'pfand', s, st)) {
+      s.ash += 2;
+      s.pfandDue = (s.pfandDue || 0) + 1;
+      log(st, s.name + ' nutzt Pfand (+2 Asche jetzt, −1 Asche Zins im nächsten Zug).');
+    }
+    // Vorzeichen (Fahrende): ziehe 1 Karte; bei 5+ Handkarten +1/+0 bis Zugende
+    if (E.hasKw(inst, 'vorzeichen', s, st)) {
+      draw(st, k, 1);
+      if (s.hand.length >= 5 && s.board.length) {
+        s.board[0].ta = (s.board[0].ta || 0) + 1;
+        log(st, 'Vorzeichen: ' + C[s.board[0].id].name + ' erhält +1/+0 bis Zugende.');
+      }
+    }
+    // Vertrag (Gilde): ab der 2. gespielten Karte im Zug -> ziehe 1 Karte
+    if (E.hasKw(inst, 'vertrag', s, st) && s.played >= 2) {
+      draw(st, k, 1);
+      log(st, 'Vertrag erfüllt: ' + s.name + ' zieht 1 Karte.');
     }
     // Stille fängt gegnerische Zeichen ab
     if (b.type === 'zeichen' && o.silence > 0) {
@@ -845,6 +931,14 @@
       if (s.hp <= 1) return { ok: false };
       return { ok: true };
     }
+    if (loc.id === 'hexenkreis' || loc.id === 'hafenhandel') {
+      if (s.ash < 1) return { ok: false };
+      return { ok: true };
+    }
+    if (loc.id === 'wilder_wal_ort') {
+      if (s.hp <= 1) return { ok: false };
+      return { ok: true };
+    }
     return { ok: false };
   };
 
@@ -872,6 +966,19 @@
       var gain = hasUnd ? 2 : 1;
       s.ash += gain;
       log(st, 'Knochenaltar: ' + s.name + ' zahlt 1 Leben und erhält +' + gain + ' Asche.');
+    } else if (loc.id === 'hexenkreis') {
+      s.ash -= 1; draw(st, k, 1);
+      if (s.board.length && s.board.some(function (u) { var el = E.elemOf(u); return el === 'Luft' || el === 'Erde'; })) s.board[0].td = (s.board[0].td || 0) + 1;
+      log(st, 'Baumkreis: ' + s.name + ' zahlt 1 Asche und zieht 1 Karte.');
+    } else if (loc.id === 'hafenhandel') {
+      s.ash -= 1; draw(st, k, 1);
+      if (s.board.some(function (u) { return E.elemOf(u) === 'Stahl'; })) s.ash += 1;
+      log(st, 'Hafenhandel: ' + s.name + ' zieht 1 Karte.');
+    } else if (loc.id === 'wilder_wal_ort') {
+      s.hp -= 1;
+      var g2 = s.board.some(function (u) { return E.elemOf(u) === 'Schatten'; }) ? 2 : 1;
+      s.ash += g2;
+      log(st, 'Würfeltisch im Wal: ' + s.name + ' zahlt 1 Leben und erhält +' + g2 + ' Asche.');
     }
     check(st);
     return { ok: true };
@@ -884,7 +991,7 @@
     if (k === 'p') st.turn++;
     s.played = 0; s.fireUsed = false; s.locUsed = false; s.holdUsed = false; s.boneAshUsed = false;
     s.maxAsh = Math.min(ASH_MAX, s.maxAsh + 1);
-    s.ash = s.maxAsh + (k === 'p' && st.turn === 1 && st.talent === 'erbe' ? 1 : 0);
+    s.ash = s.maxAsh + (k === 'p' && st.turn === 1 && st.talent === 'erbe' ? 1 : 0) + (k === 'e' && st.turn === 1 && st.difficulty === 'schwer' && (st.regionIdx >= 1 || st.isElite || st.isBoss) ? 1 : 0);
     // Wille regeneriert +1 (max 5)
     s.will = Math.min(WILL_MAX, s.will + 1);
     log(st, '— Zug ' + st.turn + ': ' + s.name + ' (Asche ' + s.ash + ', Wille ' + s.will + ') —');
@@ -899,8 +1006,19 @@
       log(st, s.name + ' zahlt Schuld: −' + s.debt + ' Leben.');
       s.debt = Math.max(0, s.debt - 1);
     }
-    // Ortswirkung: Dorfhilfe
+    // Pfand-Zins (Zahlhaus)
+    if (s.pfandDue > 0) {
+      var due = s.pfandDue; s.pfandDue = 0;
+      if (s.ash >= due) { s.ash -= due; log(st, s.name + ' zahlt Pfand-Zins (−' + due + ' Asche).'); }
+      else { s.hp -= 2 * due; log(st, s.name + ' kann Pfand-Zins nicht zahlen (−' + (2 * due) + ' Leben).'); }
+    }
+    // Ortswirkung: Dorfhilfe / Obsidianufer / Ratskammer
     if (st.loc && st.loc.id === 'dorfhilfe' && s.board.length >= 2) healSide(st, k, 1);
+    if (st.loc && st.loc.id === 'obsidianufer' && s.board.some(function (u) { var el = E.elemOf(u); return el === 'Luft' || el === 'Eis/Wasser'; })) healSide(st, k, 1);
+    if (st.loc && st.loc.id === 'ratskammer_ort' && s.board.length >= 2) {
+      var bestR = s.board.slice().sort(function (a, b) { return E.stat(b, s, st).atk - E.stat(a, s, st).atk; })[0];
+      if (bestR) { bestR.ta = (bestR.ta || 0) + 1; log(st, 'Ratskammer: ' + C[bestR.id].name + ' erhält +1/+0 bis Zugende.'); }
+    }
     if (st.turn >= 16) { var fat = st.turn - 15; s.hp -= fat; log(st, 'Ermüdung (Runde ' + st.turn + '): ' + s.name + ' −' + fat + ' Leben.'); }
     check(st);
     if (st.over) return;
@@ -1132,10 +1250,17 @@
   };
 
   /* ---------- KI (für Gegner & Bot-Simulation) ---------- */
+  function aiQ(st, k) {
+    if (k === 'p') return 2; // Kompetenter Spieler-Bot für Balance-Simulation
+    if (st.difficulty === 'leicht') return 0;
+    if (st.difficulty === 'schwer') return 3;
+    return 2; // normal = kluge KI
+  }
+
   E.aiPickTarget = function (st, k, inst) {
     var pool = E.validTargets(st, k, inst);
     if (!pool.length) return null;
-    var b = C[inst.id], side = b.tgt === 'own' ? st[k] : st[opp(k)];
+    var b = C[inst.id], side = b.tgt === 'own' ? st[k] : st[opp(k)], q = aiQ(st, k);
     return pool.slice().sort(function (a, c) {
       var sa = E.stat(a, side, st), sc = E.stat(c, side, st);
       if (b.id === 'seelenbann_card') {
@@ -1143,30 +1268,113 @@
         var oc = (E.subOf(c) === 'mensch' && !c.verfall && sc.atk <= 3) ? 10 + sc.atk : -5;
         return oc - oa;
       }
+      if (q >= 2 && b.tgt === 'enemy' && b.n) {
+        var remA = sa.def - (a.dmg || 0), remC = sc.def - (c.dmg || 0);
+        var killA = remA <= b.n ? (12 + sa.atk * 2.5 + (E.hasKw(a, 'zehrung', side, st) ? 3 : 0)) : (sa.atk * 1.5);
+        var killC = remC <= b.n ? (12 + sc.atk * 2.5 + (E.hasKw(c, 'zehrung', side, st) ? 3 : 0)) : (sc.atk * 1.5);
+        return killC - killA;
+      }
+      if (q >= 2 && b.tgt === 'own') {
+        var va = sa.atk * 1.5 + sa.def + (E.hasKw(a, 'zehrung', side, st) || E.hasKw(a, 'vorgriff', side, st) ? 3 : 0);
+        var vc = sc.atk * 1.5 + sc.def + (E.hasKw(c, 'zehrung', side, st) || E.hasKw(c, 'vorgriff', side, st) ? 3 : 0);
+        return vc - va;
+      }
       return (sc.atk * 2 + sc.def) - (sa.atk * 2 + sa.def);
     })[0].uid;
   };
 
+  E.aiReact = function (st, k, ctx) {
+    var q = aiQ(st, k);
+    if (q < 2 || st.over) return 0;
+    var s = st[k], o = st[opp(k)], played = 0;
+    var fasts = s.hand.filter(function (i) { return E.isFast(i) && E.canPlay(st, k, i).ok; });
+    if (!fasts.length) return 0;
+    var atkUids = (ctx && ctx.atkUids) || [];
+    var incDmg = atkUids.reduce(function (sum, u) {
+      var unit = o.board.filter(function (x) { return x.uid === u; })[0];
+      return sum + (unit ? E.stat(unit, o, st).atk : 0);
+    }, 0);
+    fasts.sort(function (a, b) {
+      function sc(i) {
+        var c = C[i.id];
+        if ((c.id === 'wein' || c.id === 'brot_dach') && (s.hp <= 12 || incDmg >= s.hp - 3)) return 25;
+        if (c.id === 'steinhaut' && s.board.some(function (u) { return !u.exhausted && E.rowOf(u) === 'front'; }) && incDmg >= 3) return 22;
+        if (c.id === 'rueckenwind' && s.board.length && incDmg >= 3) return 18;
+        if (c.id === 'blutschwur' && s.hp > 8 && s.board.length) return 16;
+        if (c.tgt === 'enemy' && atkUids.length) return 20;
+        if (c.id === 'kreditbrief' && s.hand.length <= 5) return 10;
+        return 4;
+      }
+      return sc(b) - sc(a);
+    });
+    var pick = fasts[0];
+    if (pick) {
+      var b = C[pick.id], tgt = null;
+      if (b.tgt === 'own' && s.board.length) {
+        var frontBlk = s.board.filter(function (u) { return !u.exhausted && E.rowOf(u) === 'front'; });
+        tgt = (frontBlk[0] || s.board[0]).uid;
+      } else if (b.tgt === 'enemy') {
+        tgt = atkUids[0] || E.aiPickTarget(st, k, pick);
+      }
+      if (!b.tgt || tgt) {
+        var res = E.playCard(st, k, pick.uid, tgt);
+        if (res.ok) played++;
+      }
+    }
+    return played;
+  };
+
   E.aiPlayAll = function (st, k) {
-    var s = st[k], guard = 0;
+    var s = st[k], o = st[opp(k)], q = aiQ(st, k), guard = 0;
     E.aiArrangeRows(st, k);
-    while (guard++ < 12 && !st.over) {
-      // Erst freie Ausrüstung anlegen wenn starker Träger da ist
+    if (q >= 2) {
+      s.board.forEach(function (u) {
+        if (E.rowOf(u) === 'back' && !u.fresh && !u.exhausted && !E.isRanged(st, k, u) && !E.hasKw(u, 'deckung', s, st) && !E.hasKw(u, 'weglos', s, st)) {
+          if (s.board.filter(function (x) { return E.rowOf(x) === 'front'; }).length < 4) E.moveRow(st, k, u.uid, 'front');
+        }
+      });
+    }
+    var holdFastUid = null;
+    if (q >= 2 && o.board.length >= 2) {
+      var reactCand = s.hand.filter(function (i) {
+        var b = C[i.id];
+        return b.type === 'geruecht' && (b.id === 'steinhaut' || b.id === 'rueckenwind' || b.id === 'wein') && (b.cost || 1) <= 1;
+      })[0];
+      if (reactCand) holdFastUid = reactCand.uid;
+    }
+    while (guard++ < 14 && !st.over) {
       var freeEq = s.equips.filter(function (eq) { return !eq.bearer && s.ash >= E.stat(eq).eqCost; })[0];
       if (freeEq && s.board.length) {
-        var bestU = s.board.slice().sort(function (a, b) { return E.stat(b, s, st).def - E.stat(a, s, st).def; })[0];
+        var eqSet = C[freeEq.id].eqSet;
+        var bestU = s.board.slice().sort(function (a, b) {
+          var sa = E.stat(a, s, st), sb = E.stat(b, s, st);
+          var setA = eqSet && E.equipsOn(s, a.uid).some(function (x) { return C[x.id].eqSet === eqSet; }) ? 6 : 0;
+          var setB = eqSet && E.equipsOn(s, b.uid).some(function (x) { return C[x.id].eqSet === eqSet; }) ? 6 : 0;
+          return (sb.def + sb.atk * (q >= 2 ? 1.2 : 0) + setB) - (sa.def + sa.atk * (q >= 2 ? 1.2 : 0) + setA);
+        })[0];
         if (E.equipTo(st, k, freeEq.uid, bestU.uid).ok) continue;
       }
-      // Sonst beste Handkarte wählen
       var best = null, bestSc = -999;
       s.hand.forEach(function (i) {
+        if (holdFastUid && i.uid === holdFastUid && s.ash <= 2 && s.hp > 10) return;
         var chk = E.canPlay(st, k, i);
         if (!chk.ok) return;
         var b = C[i.id], sc = chk.cost * 2 + (b.rar || 1);
         if (b.type === 'person') sc += 4;
         if (b.type === 'ausruestung' && !s.board.length) sc -= 5;
-        if (b.id === 'wein' && s.hp >= START_HP + 5) sc -= 2;
-        if (b.id === 'brot_dach' && s.hp >= START_HP + 5) sc -= 2;
+        if (q >= 2) {
+          if (E.hasKw(i, 'pfand', s, st) && s.hand.length >= 2) sc += 5;
+          if (E.hasKw(i, 'vertrag', s, st) && s.played >= 1) sc += 4;
+          if (E.hasKw(i, 'hingabe', s, st) && s.hp <= 6) sc -= 12;
+          if (b.tgt === 'enemy' && b.n && o.board.length) {
+            var canKill = o.board.some(function (u) { var su = E.stat(u, o, st); return (su.def - (u.dmg || 0)) <= b.n && su.atk >= 2; });
+            if (canKill) sc += 6;
+          }
+          if (E.hasKw(i, 'schildwall', s, st) && s.board.some(function (u) { return E.rowOf(u) === 'back'; })) sc += 3;
+          if (E.hasKw(i, 'flanke', s, st) && s.board.some(function (u) { return E.rowOf(u) === 'back'; })) sc += 2.5;
+          if (E.hasKw(i, 'deckung', s, st) && s.board.some(function (u) { return E.rowOf(u) === 'front'; })) sc += 2.5;
+        }
+        if ((b.id === 'wein' || b.id === 'brot_dach') && s.hp >= START_HP + 3) sc -= 4;
         if (sc > bestSc) { bestSc = sc; best = i; }
       });
       if (!best) break;
@@ -1174,60 +1382,137 @@
       var res = E.playCard(st, k, best.uid, tgt, C[best.id].type === 'person' ? E.aiRowFor(st, k, best) : null);
       if (!res.ok) break;
     }
-    // Sold nutzen wenn Asche übrig
     s.board.forEach(function (u) {
       if (s.ash >= 1 && E.hasKw(u, 'sold', s, st) && !u.soldUsed && E.canAttack(st, k, u)) {
         E.activateSold(st, k, u.uid);
       }
     });
-    // Bezahlte Ortswirkung nutzen wenn sinnvoll
     if (E.canTriggerLoc(st, k).ok && st.loc) {
-      if (st.loc.id === 'bergschmiede' || st.loc.id === 'dorfbrunnen') E.triggerLoc(st, k);
-      else if (st.loc.id === 'opferstein' && s.hp > 8 && s.hand.length < 4) E.triggerLoc(st, k);
+      var lid = st.loc.id;
+      if (lid === 'bergschmiede' || lid === 'dorfbrunnen' || lid === 'hexenkreis' || lid === 'hafenhandel') E.triggerLoc(st, k);
+      else if ((lid === 'opferstein' || lid === 'knochenaltar' || lid === 'wilder_wal_ort') && s.hp > (q >= 2 ? 7 : 9) && (s.hand.length < 5 || q >= 2)) E.triggerLoc(st, k);
     }
   };
 
   E.aiChooseAttackers = function (st, k, aggr) {
-    var aSide = st[k], dSide = st[opp(k)];
+    var aSide = st[k], dSide = st[opp(k)], q = aiQ(st, k);
     var ready = aSide.board.filter(function (i) { return E.canAttack(st, k, i); });
     if (!ready.length) return [];
     var dBlockers = dSide.board.filter(function (i) { return !i.exhausted && E.rowOf(i) === 'front'; });
     var maxBlkAtk = dBlockers.reduce(function (m, b) { return Math.max(m, E.stat(b, dSide, st).atk); }, 0);
+    var maxBlkDef = dBlockers.reduce(function (m, b) { return Math.max(m, E.stat(b, dSide, st).def); }, 0);
     var totalReady = ready.reduce(function (sum, a) { return sum + E.stat(a, aSide, st).atk; }, 0);
-    if (totalReady >= dSide.hp) return ready.map(function (i) { return i.uid; });
+
+    var unblockableDmg = ready.reduce(function (sum, a) {
+      var canBeBlk = dBlockers.some(function (b) { return E.canBlock(st, opp(k), b, a); });
+      return sum + (canBeBlk ? 0 : E.stat(a, aSide, st).atk);
+    }, 0);
+    if (unblockableDmg >= dSide.hp || totalReady >= dSide.hp) return ready.map(function (i) { return i.uid; });
+    if (q >= 2) {
+      var sortedPow = ready.map(function (a) { return E.stat(a, aSide, st).atk; }).sort(function (a, b) { return b - a; });
+      var excess = sortedPow.slice(dBlockers.length).reduce(function (s, v) { return s + v; }, 0);
+      if (excess >= dSide.hp || (dSide.hp <= 6 && excess >= dSide.hp - 2)) return ready.map(function (i) { return i.uid; });
+    }
+
+    var holdBackUids = {};
+    if (q >= 2) {
+      var oppThreat = dSide.board.filter(function (u) { return !u.frozen && !u.charmed; })
+        .reduce(function (sum, u) { return sum + E.stat(u, dSide, st).atk; }, 0);
+      if (oppThreat >= Math.max(6, Math.floor(aSide.hp * 0.42))) {
+        var frontHold = ready.filter(function (u) {
+          return E.rowOf(u) === 'front' && !E.hasKw(u, 'wacht', aSide, st) && !E.hasKw(u, 'schleier', aSide, st) && !E.hasKw(u, 'vorstoss', aSide, st);
+        }).sort(function (a, b) {
+          var sa = E.stat(a, aSide, st), sb = E.stat(b, aSide, st);
+          var scoreA = sa.def * 2 - sa.atk * 0.5 + (E.hasKw(a, 'schildwall', aSide, st) ? 4 : 0) + (E.hasKw(a, 'siechtum', aSide, st) ? 3 : 0);
+          var scoreB = sb.def * 2 - sb.atk * 0.5 + (E.hasKw(b, 'schildwall', aSide, st) ? 4 : 0) + (E.hasKw(b, 'siechtum', aSide, st) ? 3 : 0);
+          return scoreB - scoreA;
+        });
+        var holdCount = oppThreat >= aSide.hp - 3 ? 2 : 1;
+        for (var h = 0; h < Math.min(holdCount, frontHold.length); h++) holdBackUids[frontHold[h].uid] = true;
+      }
+    }
+
     return ready.filter(function (a) {
+      if (holdBackUids[a.uid]) return false;
       var sa = E.stat(a, aSide, st);
       if (E.hasKw(a, 'schleier', aSide, st) || E.hasKw(a, 'wacht', aSide, st) || E.hasKw(a, 'unantastbar', aSide, st)) return true;
       if (E.hasKw(a, 'schweben', aSide, st) && !dBlockers.some(function (b) { return E.hasKw(b, 'schweben', dSide, st) || E.hasKw(b, 'fernsicht', dSide, st); })) return true;
       if (!dBlockers.length) return true;
       if (sa.def > maxBlkAtk) return true;
-      if (E.hasKw(a, 'vorgriff', aSide, st) && sa.atk >= 2) return true;
+      if (E.hasKw(a, 'vorgriff', aSide, st) && sa.atk >= maxBlkDef) return true;
+      if (q >= 2) {
+        if (E.hasKw(a, 'unterwandert', aSide, st) || E.hasKw(a, 'siechtum', aSide, st) || E.hasKw(a, 'vorstoss', aSide, st)) return true;
+        if (sa.atk < maxBlkDef && sa.def <= maxBlkAtk) return dSide.hp <= 8 && aggr >= 0.6;
+        return sa.atk >= maxBlkDef || aggr >= 0.7;
+      }
       return aggr >= 0.65 || (sa.atk >= maxBlkAtk && aggr >= 0.45);
     }).map(function (i) { return i.uid; });
   };
 
   E.aiChooseBlocks = function (st, defKey, atkUids) {
-    var dSide = st[defKey], aSide = st[opp(defKey)];
+    var dSide = st[defKey], aSide = st[opp(defKey)], q = aiQ(st, defKey);
     var atks = atkUids.map(function (u) { return aSide.board.filter(function (i) { return i.uid === u; })[0]; }).filter(Boolean);
-    atks.sort(function (a, b) { return E.stat(b, aSide, st).atk - E.stat(a, aSide, st).atk; });
+    atks.sort(function (a, b) {
+      var sa = E.stat(a, aSide, st), sb = E.stat(b, aSide, st);
+      var pa = sa.atk + (E.hasKw(a, 'zehrung', aSide, st) ? 1.5 : 0) + (E.hasKw(a, 'durchbruch', aSide, st) ? 1 : 0);
+      var pb = sb.atk + (E.hasKw(b, 'zehrung', aSide, st) ? 1.5 : 0) + (E.hasKw(b, 'durchbruch', aSide, st) ? 1 : 0);
+      return pb - pa;
+    });
     var avail = dSide.board.filter(function (i) { return !i.exhausted && E.rowOf(i) === 'front'; });
     var map = {}, used = {};
     var incDmg = atks.reduce(function (s, a) { return s + E.stat(a, aSide, st).atk; }, 0);
-    var lethal = incDmg >= dSide.hp;
+    var lethal = incDmg >= dSide.hp || (q >= 2 && dSide.hp - incDmg <= 4);
+
+    function blockScore(B, A) {
+      var sa = E.stat(A, aSide, st), sb = E.stat(B, dSide, st);
+      var aFirst = E.hasKw(A, 'vorgriff', aSide, st), bFirst = E.hasKw(B, 'vorgriff', dSide, st);
+      var aSiech = E.hasKw(A, 'siechtum', aSide, st), bSiech = E.hasKw(B, 'siechtum', dSide, st);
+      var bKillsA = (sb.atk >= sa.def || (bSiech && sb.atk > 0)) && !E.hasKw(A, 'unantastbar', aSide, st);
+      var aKillsB = (sa.atk >= sb.def || (aSiech && sa.atk > 0)) && !E.hasKw(B, 'unantastbar', dSide, st);
+      if (bFirst && !aFirst && bKillsA) aKillsB = false;
+      if (aFirst && !bFirst && aKillsB) bKillsA = false;
+      var sc = 0;
+      if (!aKillsB && bKillsA) sc += 18 + sa.atk;
+      else if (!aKillsB) sc += 10 + sa.atk * 0.8;
+      else if (bKillsA) {
+        var valA = (C[A.id].cost || 1) * 1.5 + sa.atk, valB = (C[B.id].cost || 1) * 1.5 + sb.atk;
+        sc += 4 + (valA - valB);
+      } else {
+        sc += (lethal ? 6 : -4) - (C[B.id].cost || 1);
+      }
+      if (E.hasKw(B, 'unterwandert', dSide, st) && aKillsB) sc += 4;
+      if (E.hasKw(A, 'zehrung', aSide, st) && bKillsA) sc += 2.5;
+      if (E.hasKw(A, 'durchbruch', aSide, st)) sc += Math.min(sb.def, sa.atk) * 0.5;
+      var elA = E.elemOf(A), elB = E.elemOf(B);
+      if ((elB === 'Feuer' && elA === 'Eis/Wasser') || (elB === 'Licht' && (elA === 'Verderbnis' || elA === 'Blut')) ||
+          (elB === 'Stahl' && elA === 'Schatten') || (elB === 'Blut' && elA === 'Stahl')) sc += 2;
+      return sc;
+    }
+
     atks.forEach(function (A) {
       var sa = E.stat(A, aSide, st);
       var cands = avail.filter(function (B) { return !used[B.uid] && E.canBlock(st, defKey, B, A); });
       if (!cands.length) return;
-      cands.sort(function (x, y) {
-        var sx = E.stat(x, dSide, st), sy = E.stat(y, dSide, st);
-        var xSurv = sx.def > sa.atk ? 1 : 0, ySurv = sy.def > sa.atk ? 1 : 0;
-        var xKill = sx.atk >= sa.def || E.hasKw(x, 'siechtum', dSide, st) ? 1 : 0;
-        var yKill = sy.atk >= sa.def || E.hasKw(y, 'siechtum', dSide, st) ? 1 : 0;
-        return (ySurv * 4 + yKill * 2 - sy.atk * 0.1) - (xSurv * 4 + xKill * 2 - sx.atk * 0.1);
-      });
-      var B = cands[0], sb = E.stat(B, dSide, st);
-      if (lethal || sb.def > sa.atk || sb.atk >= sa.def || E.hasKw(B, 'siechtum', dSide, st) || sa.atk >= 3) {
-        map[A.uid] = B.uid; used[B.uid] = true;
+      if (q >= 2) {
+        cands.sort(function (x, y) { return blockScore(y, A) - blockScore(x, A); });
+        var bestB = cands[0], bestSc = blockScore(bestB, A);
+        if (lethal || bestSc >= 3 || sa.atk >= 4) {
+          map[A.uid] = bestB.uid; used[bestB.uid] = true;
+          incDmg -= sa.atk;
+          lethal = incDmg >= dSide.hp || (dSide.hp - incDmg <= 4);
+        }
+      } else {
+        cands.sort(function (x, y) {
+          var sx = E.stat(x, dSide, st), sy = E.stat(y, dSide, st);
+          var xSurv = sx.def > sa.atk ? 1 : 0, ySurv = sy.def > sa.atk ? 1 : 0;
+          var xKill = sx.atk >= sa.def || E.hasKw(x, 'siechtum', dSide, st) ? 1 : 0;
+          var yKill = sy.atk >= sa.def || E.hasKw(y, 'siechtum', dSide, st) ? 1 : 0;
+          return (ySurv * 4 + yKill * 2 - sy.atk * 0.1) - (xSurv * 4 + xKill * 2 - sx.atk * 0.1);
+        });
+        var B = cands[0], sb = E.stat(B, dSide, st);
+        if (lethal || sb.def > sa.atk || sb.atk >= sa.def || E.hasKw(B, 'siechtum', dSide, st) || sa.atk >= 3) {
+          map[A.uid] = B.uid; used[B.uid] = true;
+        }
       }
     });
     return map;
@@ -1252,14 +1537,14 @@
       E.startTurn(st, 'p'); if (st.over) break;
       E.aiPlayAll(st, 'p'); if (st.over) break;
       var pa = E.aiChooseAttackers(st, 'p', 0.6);
-      if (pa.length) E.resolveAttack(st, 'p', pa, E.aiChooseBlocks(st, 'e', pa));
+      if (pa.length) { E.aiReact(st, 'e', { atkUids: pa }); E.resolveAttack(st, 'p', pa, E.aiChooseBlocks(st, 'e', pa)); }
       if (st.over) break;
       E.endTurn(st, 'p'); if (st.over) break;
 
       E.startTurn(st, 'e'); if (st.over) break;
       E.aiPlayAll(st, 'e'); if (st.over) break;
       var ea = E.aiChooseAttackers(st, 'e', st.aggr);
-      if (ea.length) E.resolveAttack(st, 'e', ea, E.aiChooseBlocks(st, 'p', ea));
+      if (ea.length) { E.aiReact(st, 'p', { atkUids: ea }); E.resolveAttack(st, 'e', ea, E.aiChooseBlocks(st, 'p', ea)); }
       if (st.over) break;
       E.endTurn(st, 'e');
     }
