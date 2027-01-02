@@ -329,7 +329,7 @@
   /* 4 Start-Herkünfte (decken alle 7 Hauptfraktionen ab) */
   var HEROES = {
     nebelwanderer: {
-      id: 'nebelwanderer', name: 'Nebelwanderer', art: 'nebelwanderer', hp: 28, startWill: 3,
+      id: 'nebelwanderer', name: 'Nebelwanderer', art: 'nebelwanderer', hp: 25, startWill: 3,
       facs: ['nebel', 'gasse'], talent: 'wegkunde',
       talentName: 'Wegkunde', talentText: 'Ihr beginnt jeden Kampf mit 1 zusätzlichen Handkarte.',
       blurb: 'Eis/Wasser & Schatten: Preis, Schleier, Schuld und Verführung.',
@@ -342,7 +342,7 @@
       }
     },
     ascheadel: {
-      id: 'ascheadel', name: 'Ascheadel', art: 'ascheadel', hp: 28, startWill: 3,
+      id: 'ascheadel', name: 'Ascheadel', art: 'ascheadel', hp: 25, startWill: 3,
       facs: ['krone', 'rat'], talent: 'erbe',
       talentName: 'Erbe des Hauses', talentText: 'In eurem ersten Zug habt ihr 1 Asche mehr.',
       blurb: 'Feuer & Erde: Soldaten, Zoll, Wacht, Wort und Rückhalt.',
@@ -355,7 +355,7 @@
       }
     },
     grabrufer: {
-      id: 'grabrufer', name: 'Grabrufer', art: 'morhild', hp: 28, startWill: 3,
+      id: 'grabrufer', name: 'Grabrufer', art: 'morhild', hp: 25, startWill: 3,
       facs: ['nekro', 'soeldner'], talent: 'grabsold',
       talentName: 'Grabsold', talentText: 'Mindestens 10 Nekromanten-Karten: Eigene Menschen erhalten automatisch Verfall (+1/Zug).',
       blurb: 'Verderbnis & Stahl: Untote, Wiederkehr, Verfall, Sold und schwere Waffen.',
@@ -368,7 +368,7 @@
       }
     },
     lichtwaechter: {
-      id: 'lichtwaechter', name: 'Tempelwächter', art: 'lichttraeger', hp: 28, startWill: 4,
+      id: 'lichtwaechter', name: 'Tempelwächter', art: 'lichttraeger', hp: 25, startWill: 4,
       facs: ['tempel', 'krone'], talent: 'segen',
       talentName: 'Geweihter Geist', talentText: 'Ihr beginnt jeden Kampf mit Wille 4 (statt 3) gegen geistige Wirkungen.',
       blurb: 'Licht & Feuer: Stille, Reinigung, Heilung, Wacht und Zoll.',
@@ -385,49 +385,49 @@
   var ENEMIES = {
     taschendiebin: {
       id: 'taschendiebin', name: 'Gassenbande', sub: 'Gasse · Schatten', fac: 'gasse', art: 'taschendiebin',
-      hp: 14, gold: 12, aggr: 0.65, loc: 'unterorten',
+      hp: 25, gold: 12, aggr: 0.65, loc: 'unterorten',
       quote: '„Zwei Münzen Wegzoll — oder wir nehmen einfach den ganzen Beutel.“',
       deck: { taschendiebin: 4, falschspieler: 4, schuldeintreiber: 3, torbeobachterin: 3, fluestern: 3, schuldbuch: 2, wein: 2, aschenklinge: 1, reisender: 2 }
     },
     russwolf: {
       id: 'russwolf', name: 'Der Rußwolf', sub: 'Neutral · Rudel', fac: 'n', art: 'russwolf',
-      hp: 15, gold: 14, aggr: 0.75, loc: 'nebelpfad',
+      hp: 25, gold: 14, aggr: 0.75, loc: 'nebelpfad',
       quote: 'Ein tiefes Knurren aus dem Nebel — und hinter ihm zwei weitere Augenpaare.',
-      deck: { junger_russwolf: 5, russwolf: 5, alter_russwolf: 2, raeuber: 3, wein: 3, glutphiole: 2, geruecht: 2, aschenklinge: 2 }
+      deck: { junger_russwolf: 5, russwolf: 3, alter_russwolf: 1, raeuber: 3, wein: 2, glutphiole: 1, geruecht: 3, aschenklinge: 1, reisender: 5 }
     },
     tamsin: {
       id: 'tamsin', name: 'Tamsin, Jägerin', sub: 'Dorfrat · Erde', fac: 'rat', art: 'tamsin',
-      hp: 14, gold: 15, aggr: 0.48, loc: 'unterorten',
+      hp: 25, gold: 15, aggr: 0.48, loc: 'unterorten',
       quote: '„Zeigt, ob euer Stapel im Sturm steht — oder beim ersten Wind bricht.“',
-      deck: { bauer: 4, brunnenbauer: 4, waldhueter: 3, enno: 2, schmiedin_rat: 1, dorfsprecher: 1, brot_dach: 2, steinhaut: 2, reisender: 3, wein: 2 }
+      deck: { bauer: 4, brunnenbauer: 4, waldhueter: 2, enno: 1, brot_dach: 2, steinhaut: 1, reisender: 6, geruecht: 2, wein: 2 }
     },
     jorina: {
       id: 'jorina', name: 'Jorina, Nebelreiterin', sub: 'Nebelbund · Eis/Wasser', fac: 'nebel', art: 'nebelreiterin',
-      hp: 15, gold: 16, aggr: 0.58, loc: 'nebelpfad',
+      hp: 25, gold: 16, aggr: 0.58, loc: 'nebelpfad',
       quote: '„Der Nebel gibt jedem, was er trägt. Und nimmt den Rest.“',
-      deck: { nebelkind: 4, nebellaeufer: 3, nebelreiterin: 2, frostgeist: 2, eisweberin: 1, nebelpakt: 2, eisbann: 2, spiegeltrank: 3, reisender: 3, wein: 2 }
+      deck: { nebelkind: 4, nebellaeufer: 3, nebelreiterin: 1, frostgeist: 1, nebelpakt: 2, eisbann: 1, spiegeltrank: 2, reisender: 6, geruecht: 2, wein: 2 }
     },
     rika: {
       id: 'rika', name: 'Rika Stahl', sub: 'Söldner · Stahl', fac: 'soeldner', art: 'rika',
-      hp: 16, gold: 18, aggr: 0.62, loc: 'knochenfeld',
+      hp: 25, gold: 18, aggr: 0.62, loc: 'knochenfeld',
       quote: '„Nichts Persönliches. Ihr steht auf der falschen Seite meines Soldbuchs.“',
-      deck: { soeldnerin: 4, speerkaempferin: 3, ausbilder: 2, schildbrecher: 2, lanzenreiter: 1, eisenschlag: 2, kriegsgeschrei: 1, zweihaender: 1, beinschienen: 2, reisender: 4, wein: 2 }
+      deck: { soeldnerin: 4, speerkaempferin: 3, ausbilder: 1, schildbrecher: 1, eisenschlag: 2, beinschienen: 2, reisender: 6, geruecht: 3, wein: 2 }
     },
     edrik: {
       id: 'edrik', name: 'Hauptmann Edrik', sub: 'Haus Vael · Feuer', fac: 'krone', art: 'edrik',
-      hp: 17, gold: 20, aggr: 0.52, loc: 'aschenstadt',
+      hp: 25, gold: 20, aggr: 0.52, loc: 'aschenstadt',
       quote: '„Die Garde hält das Tor. Zeigt eure Papiere oder eure Klinge.“',
       deck: { burgwache: 4, schildwache: 3, schwertkaempfer: 3, wachposten: 2, zollreiter: 2, grenzwaechter: 1, kronenbrand: 2, streitkolben: 1, reisender: 4, wein: 2 }
     },
     graumann: {
       id: 'graumann', name: 'Graumann, Totenordner', sub: 'Stille Glocke · Licht', fac: 'tempel', art: 'graumann',
-      hp: 17, gold: 20, aggr: 0.45, loc: 'krypta',
+      hp: 25, gold: 20, aggr: 0.45, loc: 'krypta',
       quote: '„Alles Unreine bleibt vor der Schwelle. Auch ihr, wenn es sein muss.“',
       deck: { novizin: 4, glockenwaechter: 3, lichttraeger: 2, totenordner: 2, ilwe: 2, beichte: 2, geweihtes_licht: 2, stille_mahnung: 2, silberschloss: 1, reisender: 4 }
     },
     morhild: {
       id: 'morhild', name: 'Morhild Aschgebein', sub: 'Boss · Nekromanten · Verderbnis', fac: 'nekro', art: 'morhild',
-      hp: 17, gold: 30, aggr: 0.55, loc: 'krypta', boss: true,
+      hp: 25, gold: 30, aggr: 0.55, loc: 'krypta', boss: true,
       extraWin: { kind: 'killUnit', cardId: 'grabwaechter_boss', text: 'Zusatzsieg: Fällt Morhilds Grabwächter (2/8 Bannfest) oder sinkt ihr Leben auf 0, gewinnt ihr sofort!' },
       quote: '„Die Lebenden sind nur geliehene Knochen. Legt ab, was euch schwer wird.“',
       deck: { namenloser: 4, gruftzombie: 3, skelett_bogen: 3, knochenwaechter: 2, seuchentraeger: 1, totenleser: 2, schattenkriegerin: 2, morhild: 1, hauch_verfalls: 2, grabessog: 2, seelenbann_card: 1, knochenhandschuh: 1 }
@@ -454,7 +454,7 @@
       choices: [
         { id: 'schmiede', label: 'Den Stahl schleifen', desc: 'Bereit für schwere Gegner.', effect: 'Erhaltet Glutring (Ausrüstung) in den Stapel · +6 Gold',
           res: 'Ein fahrender Schmied überlässt euch einen warmen Glutring gegen ein Versprechen.' },
-        { id: 'tempel', label: 'An der Glocke rasten', desc: 'Klarer Geist vor der Krypta.', effect: 'Erhaltet Geweihtes Licht in den Stapel · +2 max. Leben für diesen Pfad',
+        { id: 'tempel', label: 'An der Glocke rasten', desc: 'Klarer Geist vor der Krypta.', effect: 'Erhaltet Geweihtes Licht + Brot und Dach in den Stapel · +6 Gold',
           res: 'Der helle Klang legt sich über eure Schultern. Euer Atem wird ruhiger.' },
         { id: 'pakt', label: 'Am Grabstein lauschen', desc: 'Macht aus der Tiefe.', effect: 'Erhaltet Hauch des Verfalls + 12 Gold',
           res: 'Kalte Worte bleiben in eurem Kopf — stark, doch nicht ohne Preis.' }
@@ -491,6 +491,7 @@
     { id: 'boss', kind: 'boss',  enemy: 'morhild',        label: 'Endkampf: Morhild Aschgebein (Nekromanten)' }
   ];
 
+  var START_HP = 25;
   var PRICE  = { 1: 5, 2: 9, 3: 15, 4: 22 };
   var UPCOST = { 1: 20, 2: 30, 3: 44, 4: 60 };
   var UPSTEP = 5;
@@ -500,6 +501,6 @@
     VCHAINS: VCHAINS, SBCHAIN: SBCHAIN,
     CARDS: CARDS, HEROES: HEROES, ENEMIES: ENEMIES,
     EVENTS: EVENTS, SHOPS: SHOPS, STEPS: STEPS,
-    PRICE: PRICE, UPCOST: UPCOST, UPSTEP: UPSTEP, START_GOLD: 20
+    PRICE: PRICE, UPCOST: UPCOST, UPSTEP: UPSTEP, START_GOLD: 20, START_HP: START_HP
   };
 })(typeof window !== 'undefined' ? window : global);

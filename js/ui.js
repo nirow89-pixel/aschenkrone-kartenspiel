@@ -297,7 +297,7 @@
       h += '<h3>' + o.name + '</h3><div style="margin-bottom:5px">' + chips(o.facs) + '</div>';
       h += '<p>' + o.blurb + '</p>';
       h += '<p class="muted"><b>' + o.talentName + ':</b> ' + o.talentText + '</p>';
-      h += '<p class="muted">Leben ' + (o.hp + (m.hp || 0)) + ' · Wille ' + o.startWill + ' · 30 Karten</p>';
+      h += '<p class="muted">Leben ' + (D.START_HP || 25) + ' · Wille ' + o.startWill + ' · 30 Karten</p>';
       h += '</div></div>';
     });
     h += '</div><div class="btn-row" style="margin-top:14px"><label class="muted">Name</label><input id="inp-name" value="' + esc(App.ui.nameInput || 'Elja') + '" maxlength="24">';
@@ -305,7 +305,7 @@
 
     // Meta-Fortschritt
     h += '<div class="panel tight"><h2>Mitnahmen (bleiben nach jedem Pfad)</h2>';
-    h += '<p>Karten: ' + ((m.cards && m.cards.length) ? m.cards.map(function (id) { return C[id] ? C[id].name : id; }).join(', ') : 'keine') + ' · Startgold +' + (m.gold || 0) + ' · Leben +' + (m.hp || 0) + '</p>';
+    h += '<p>Karten: ' + ((m.cards && m.cards.length) ? m.cards.map(function (id) { return C[id] ? C[id].name : id; }).join(', ') : 'keine') + ' · Startgold +' + (m.gold || 0) + '</p>';
     h += '<p class="muted">Pfade gespielt: ' + (m.paths || 0) + ' · gewonnen: ' + (m.wins || 0) + '</p></div>';
     h += '</div>';
     return h;
@@ -658,13 +658,13 @@
   }
 
   function hud(c, k) {
-    var st = c.state, s = st[k], pct = Math.max(0, Math.min(100, Math.round(s.hp * 100 / s.maxHp)));
+    var st = c.state, s = st[k], baseHp = D.START_HP || 25, refHp = Math.max(baseHp, s.hp), pct = Math.max(0, Math.min(100, Math.round(s.hp * 100 / refHp)));
     var art = k === 'e' ? c.enc.art : hero().art;
     var sub = k === 'e' ? c.enc.sub : hero().name;
     var h = '<div class="hud ' + k + '"><img src="' + img(art) + '" alt="">';
     h += '<div class="hud-id"><div class="hn">' + esc(s.name) + '</div><div class="hs">' + esc(sub) + '</div></div>';
     h += '<div class="hud-bars">';
-    h += '<div class="hpbar"><div class="hpfill" style="width:' + pct + '%"></div><span>' + Math.max(0, s.hp) + ' / ' + s.maxHp + ' Leben</span></div>';
+    h += '<div class="hpbar' + (s.hp > baseHp ? ' over' : '') + '"><div class="hpfill" style="width:' + pct + '%"></div><span>Leben ' + Math.max(0, s.hp) + '</span></div>';
     h += '<div class="res-row">';
     h += '<span class="res" title="Asche zum Ausspielen"><b>Asche</b> ' + s.ash + '/' + s.maxAsh + ' ' + pips(s.ash, Math.max(s.maxAsh, 1), 'ashp') + '</span>';
     h += '<span class="res res-will" title="Wille (0–5): geistiger Widerstand gegen Verführung, Betörung, Wankelmut & Seelenbann"><b>Wille</b> ' + s.will + '/5 ' + pips(s.will, 5, 'willp') + '</span>';
@@ -1124,7 +1124,7 @@
       });
       inner += '</div><div class="rules-body">';
       if (tab === 'core') {
-        inner += '<h3>Leben, Wille & Korruption</h3><p><b>Leben:</b> Wer das Leben des Gegners auf 0 bringt, gewinnt. <b>Wille (0–5, Start 3):</b> Geistiger Widerstand gegen Verführung, Betörung, Wankelmut (Stärke 3) und Seelenbann (Stärke 4). Steigt zu Beginn eures Zuges um +1. <i>Preis</i> senkt euren Willen, kein Leben. <b>Korruption (0–6):</b> Ab 3 erhalten eure Wesen +1 extra Verfall; bei 6 verliert ihr zu Zugbeginn 2 Leben und sinkt auf 4.</p>';
+        inner += '<h3>Leben, Wille & Korruption</h3><p><b>Leben:</b> Beide Seiten starten mit <b>25 Leben</b> — ohne Obergrenze (Heilung und Lebensgewinn können über 25 steigen). Wer das Leben des Gegners auf 0 bringt, gewinnt. <b>Wille (0–5, Start 3):</b> Geistiger Widerstand gegen Verführung, Betörung, Wankelmut (Stärke 3) und Seelenbann (Stärke 4). Steigt zu Beginn eures Zuges um +1. <i>Preis</i> senkt euren Willen, kein Leben. <b>Korruption (0–6):</b> Ab 3 erhalten eure Wesen +1 extra Verfall; bei 6 verliert ihr zu Zugbeginn 2 Leben und sinkt auf 4.</p>';
         inner += '<h3>Asche & Stehende Fraktionen</h3><p>Asche steigt jede Runde um +1 bis 8. Eure zwei häufigsten Fraktionen im Stapel stehen frei (Neutral zählt nicht); Karten einer dritten Fraktion kosten +1 Asche.</p>';
         inner += '<h3>Ausrüstung</h3><p>Ausrüstung wird zuerst ausgelegt und dann gegen ihre <i>Ausrüsten</i>-Kosten an ein eigenes Wesen angelegt (oder für dieselben Kosten umgerüstet). Fällt der Träger, fällt die Ausrüstung ab und bleibt frei liegen.</p>';
         inner += '<p>Freie Ausrüstung liegt als eigene Karte am unteren Rand eures Feldes (beim Gegner am oberen Rand). Ein Klick darauf öffnet die Großansicht.</p>';
@@ -1410,8 +1410,8 @@
     Object.keys(en.deck).forEach(function (id) { for (var q = 0; q < en.deck[id]; q++) edeck.push({ uid: 'e' + (u++), id: id, lvl: 0 }); });
     var st = E.newCombat({
       seed: (r.seed * 131 + r.step * 29 + Date.now() % 997) | 0,
-      playerName: r.name, playerHp: r.hp, playerWill: r.startWill, playerDeck: r.deck, pref: h.facs, talent: h.talent,
-      enemyName: en.name, enemyHp: en.hp, enemyDeck: edeck, aggr: en.aggr,
+      playerName: r.name, playerHp: D.START_HP || 25, playerWill: r.startWill, playerDeck: r.deck, pref: h.facs, talent: h.talent,
+      enemyName: en.name, enemyHp: D.START_HP || 25, enemyDeck: edeck, aggr: en.aggr,
       locKey: en.loc, locIdx: Gm.pickLocIdx(r, en.loc), extraWin: en.extraWin || null
     });
     App.combat = { state: st, enc: en, phase: 'p', step: 'main', react: null, sel: null, eqSel: null, tgtNeed: null, press: {}, blocks: {}, blkSel: null, incoming: [], msg: '', pvUid: null, busy: false };

@@ -3,7 +3,7 @@
   'use strict';
   var D = G.AKDATA, C = D.CARDS;
   var E = {};
-  var HAND_MAX = 9, BOARD_MAX = 6, ASH_MAX = 8, WILL_MAX = 5, CORR_MAX = 6;
+  var HAND_MAX = 9, BOARD_MAX = 6, ASH_MAX = 8, WILL_MAX = 5, CORR_MAX = 6, START_HP = D.START_HP || 25;
 
   function opp(k) { return k === 'p' ? 'e' : 'p'; }
   function mulberry(a) {
@@ -155,7 +155,7 @@
   /* ---------- Aufbau ---------- */
   function mkSide(key, name, hp, will, deck, st, pref) {
     var s = {
-      key: key, name: name, hp: hp, maxHp: hp, will: will == null ? 3 : will, corr: 0,
+      key: key, name: name, hp: hp, startHp: hp, will: will == null ? 3 : will, corr: 0,
       ash: 0, maxAsh: 0, deck: [], hand: [], discard: [], board: [], equips: [],
       debt: 0, silence: 0, played: 0, fireUsed: false, locUsed: false, holdUsed: false,
       graveUsed: false, boneAshUsed: false, necroDeck: E.isNecroDeck(deck), pref: pref || []
@@ -175,8 +175,8 @@
     var locList = D.LOCATIONS[o.locKey || 'unterorten'] || D.LOCATIONS.unterorten;
     var locIdx = o.locIdx != null ? o.locIdx % locList.length : Math.floor(rnd(st) * locList.length);
     st.loc = locList[locIdx];
-    st.p = mkSide('p', o.playerName || 'Ihr', o.playerHp || 20, o.playerWill != null ? o.playerWill : 3, o.playerDeck, st, o.pref);
-    st.e = mkSide('e', o.enemyName || 'Gegner', o.enemyHp || 20, o.enemyWill != null ? o.enemyWill : 3, o.enemyDeck, st, []);
+    st.p = mkSide('p', o.playerName || 'Ihr', o.playerHp || START_HP, o.playerWill != null ? o.playerWill : 3, o.playerDeck, st, o.pref);
+    st.e = mkSide('e', o.enemyName || 'Gegner', o.enemyHp || START_HP, o.enemyWill != null ? o.enemyWill : 3, o.enemyDeck, st, []);
     draw(st, 'p', 5 + (o.talent === 'wegkunde' ? 1 : 0));
     draw(st, 'e', 4);
     // Boss-Zusatzbedingung: z.B. Grabwächter auf Gegnerfeld
@@ -201,8 +201,7 @@
   function healSide(st, k, v) {
     var s = st[k];
     if (st.loc && st.loc.id === 'faulige_luft') v = Math.max(0, v - 1);
-    var h = Math.min(v, s.maxHp - s.hp);
-    if (h > 0) { s.hp += h; log(st, s.name + ' heilt ' + h + ' Leben.'); }
+    if (v > 0) { s.hp += v; log(st, s.name + ' erhält +' + v + ' Leben (jetzt ' + s.hp + ').'); }
   }
 
   function addCorr(st, k, v) {
@@ -1045,8 +1044,8 @@
         var b = C[i.id], sc = chk.cost * 2 + (b.rar || 1);
         if (b.type === 'person') sc += 4;
         if (b.type === 'ausruestung' && !s.board.length) sc -= 5;
-        if (b.id === 'wein' && s.hp >= s.maxHp - 1) sc -= 4;
-        if (b.id === 'brot_dach' && s.hp >= s.maxHp - 2) sc -= 3;
+        if (b.id === 'wein' && s.hp >= START_HP + 5) sc -= 2;
+        if (b.id === 'brot_dach' && s.hp >= START_HP + 5) sc -= 2;
         if (sc > bestSc) { bestSc = sc; best = i; }
       });
       if (!best) break;

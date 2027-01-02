@@ -342,6 +342,20 @@ ok(bad === 0, '400 Zufallskämpfe ohne NaN/Timeout (bad=' + bad + ')');
   ok(!G.upgrade(run, cards[4].uid, 'branna').ok && !cards[4].lvl && run.gold === 10, 'Aufwerten ohne genug Gold abgelehnt');
 })();
 
+
+// BP-11: Leben 25 ohne Obergrenze
+(function () {
+  ok(D.START_HP === 25, 'START_HP ist 25');
+  ok(Object.keys(D.HEROES).every(function (id) { return D.HEROES[id].hp === 25; }), 'Alle Helden starten mit 25 Leben');
+  ok(Object.keys(D.ENEMIES).every(function (id) { return D.ENEMIES[id].hp === 25; }), 'Alle Gegner starten mit 25 Leben');
+  var st = E.newCombat({ seed: 11, playerDeck: mkDeck(['brot_dach','brot_dach','brot_dach','brot_dach','brot_dach','brot_dach']), enemyDeck: mkDeck(['reisender','reisender','reisender','reisender','reisender','reisender']) });
+  ok(st.p.hp === 25 && st.e.hp === 25, 'Kampf startet mit 25 zu 25 Leben');
+  st.p.ash = 5; st.p.maxAsh = 5;
+  st.p.hand = [{ uid: 'h1', id: 'brot_dach', lvl: 0 }];
+  E.playCard(st, 'p', 'h1');
+  ok(st.p.hp === 29, 'Heilung steigt über 25 ohne Obergrenze (ist ' + st.p.hp + ')');
+})();
+
 console.log('Regeltests:', pass, 'OK,', fail, 'FAIL');
 if (fail > 0) process.exit(1);
 console.log('ALLE REGELTESTS OK');

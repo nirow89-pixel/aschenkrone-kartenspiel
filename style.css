@@ -2228,3 +2228,7 @@ body:not(.is-combat) .card.sm .kwline {
   overflow: hidden; overflow-wrap: anywhere;
 }
 .card .kwline .kwb { letter-spacing: 0; }
+
+/* Leben über 25 (keine Obergrenze) */
+.hpbar.over{border-color:rgba(218,178,96,.65);box-shadow:0 0 8px rgba(218,178,96,.22)}
+.hpbar.over .hpfill{background:linear-gradient(90deg,#8c2c2c,#c6513c 65%,#d8a956)}

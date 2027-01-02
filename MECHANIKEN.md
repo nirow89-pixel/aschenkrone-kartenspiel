@@ -6,7 +6,7 @@ Stand: 1. Januar 2027 (umgesetzt in der spielbaren Vollversion).
 
 | Wert | Start | Bereich | Bedeutung |
 |---|---|---|---|
-| **Leben** | Held 28, Gegner 14–20 | ≥ 0 | Einzige Standardsiegbedingung: Wer das Leben des Gegners auf 0 bringt, gewinnt. |
+| **Leben** | beide Seiten 25 | ≥ 0 (keine Obergrenze) | Einzige Standardsiegbedingung: Wer das Leben des Gegners auf 0 bringt, gewinnt. Heilung und Lebensgewinn können über 25 steigen. Schwierigkeit entsteht durch Decks und Sonderregeln, nicht durch Lebenspunkte. |
 | **Wille** | 3 (Tempelwächter 4) | 0–5 | Geistiger Widerstand gegen Verführung, Betörung, Wankelmut (Stärke 3) und Seelenbann (Stärke 4). Steigt zu Beginn des eigenen Zuges um +1. **Preis** senkt den eigenen Willen (kein Leben). |
 | **Korruption** | 0 | 0–6 | Verderbniszähler einer Seite. Ab **3** erhält jedes eigene Wesen +1 extra Verfall (max. 2/Zug). Bei **6** verliert die Seite zu Zugbeginn 2 Leben und sinkt auf 4. |
 | **Asche** | 0 → +1/Zug | 0–8 | Bezahlressource. Eure zwei häufigsten Fraktionen im Stapel stehen frei; Karten einer dritten Fraktion kosten +1 Asche (Neutral zählt nicht). |

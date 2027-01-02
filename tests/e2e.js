@@ -803,6 +803,11 @@ async function playFullRunInBrowser(page, originId, takeShots) {
     await checkCard('#hand [data-uid="ch"]');
     await checkCard('.field.p [data-uid="cf"]');
     await checkCard('.pv .card.lg');
+    const hpTexts = await page.locator('.hpbar span').allTextContents();
+    assert(hpTexts.every(t => /^Leben \d+$/.test(t.trim()) && !t.includes('/')), 'Leben-Anzeige ohne / 25 erwartet: ' + JSON.stringify(hpTexts));
+    await page.evaluate(() => { AKAPP.combat.state.p.hp = 28; AKAPP.render(); });
+    assert.strictEqual((await page.locator('.hud.p .hpbar span').textContent()).trim(), 'Leben 28', 'Leben 28 Anzeige fehlt');
+    assert.strictEqual(await page.locator('.hud.p .hpbar.over').count(), 1, 'Über-25-Markierung fehlt');
     await page.close();
   }
   await b.close();

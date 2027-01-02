@@ -15,7 +15,7 @@
     var run = {
       heroId: h.id, name: name || 'Namenlos', seed: seed || 1, rs: seed || 1, uidn: 1,
       gold: D.START_GOLD + (meta.gold || 0),
-      hp: h.hp + (meta.hp || 0),
+      hp: D.START_HP || 25,
       startWill: h.startWill || 3,
       deck: [], step: 0, shops: {}, reward: null, result: null,
       fights: [], eventsDone: {}, lastLoc: {}, metaDone: false, metaText: ''
@@ -130,7 +130,7 @@
       if (choiceId === 'allein') { run.gold += 14; }
     } else if (eventId === 'wegkreuz') {
       if (choiceId === 'schmiede') { run.deck.push(mk(run, 'glutring')); run.gold += 6; }
-      if (choiceId === 'tempel') { run.deck.push(mk(run, 'geweihtes_licht')); run.hp += 2; }
+      if (choiceId === 'tempel') { run.deck.push(mk(run, 'geweihtes_licht')); run.deck.push(mk(run, 'brot_dach')); run.gold += 6; }
       if (choiceId === 'pakt') { run.deck.push(mk(run, 'hauch_verfalls')); run.gold += 12; }
     }
     var cur = Gm.currentStep(run);
@@ -164,7 +164,7 @@
       var c = Gm.draftOffer(run, 2, { 1: 2, 2: 4, 3: 2, 4: 0.5 });
       opts.push({ kind: 'card', id: c[0], text: 'Eine Karte mitnehmen: ' + C[c[0]].name });
       opts.push({ kind: 'gold', n: 6, text: '+6 Startgold bei jedem neuen Pfad' });
-      opts.push({ kind: 'hp', n: 2, text: '+2 Leben bei jedem neuen Pfad' });
+      opts.push({ kind: 'card', id: c[1] || c[0], text: 'Zweite Kartenwahl: ' + C[c[1] || c[0]].name });
     } else {
       opts.push({ kind: 'gold', n: 2, text: 'Trostpreis: +2 Startgold bei jedem neuen Pfad' });
     }
@@ -175,7 +175,7 @@
     meta.paths++; if (run.result === 'win') meta.wins++;
     if (opt.kind === 'card') { meta.cards = (meta.cards || []).concat([opt.id]).slice(-3); }
     if (opt.kind === 'gold') meta.gold = Math.min(20, (meta.gold || 0) + opt.n);
-    if (opt.kind === 'hp') meta.hp = Math.min(8, (meta.hp || 0) + opt.n);
+    // Alle Seiten starten stets mit 25 Leben (kein Startleben-Bonus).
   };
 
   /* Für Tests: kompletter Lauf mit Bot */
