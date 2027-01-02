@@ -9,7 +9,7 @@ Spielbare Browser-Vollversion eines Einzelspieler-Kartenspiels (Designstand 1.1.
 - **94 sammelbare Karten** (+ Spielsteine/Boss-Wächter) über **7 spielbare Hauptfraktionen** (Haus Vael, Dorfrat, Nebelbund, Gasse · Rote Tür, Stille Glocke, Nekromanten, Söldner) + Neutral und Ausrüstung.
 - **Vollständige Mechaniken** (siehe [`MECHANIKEN.md`](MECHANIKEN.md)): Leben / Wille / Korruption, Ortswirkungen (keine Ortskarten), Ausrüstung mit Ausrüsten/Umrüsten/Abfallen, Verfall 0–4 mit dynamischem Bildwechsel, Seelenbann I & II, alle 8 Basis-Schlüsselwörter + Bannfest/Unantastbar/Verführung/Betörung/Wankelmut.
 - **Gebiet I (Unterorten & Umland):** 8 Kämpfe (alle 7 Hauptfraktionen + Rußwolf-Rudel inkl. Boss Morhild Aschgebein), 2 Händler (Maeras Schenke, Brannas Schmiede), 2 Ereignisse — ausgelegt auf ca. 30–45 Minuten pro Lauf. Gebiete II–IV (Düsterwald, Kreuzung (Berum), Aschenstadt) sind als Ausblick in der Gebietsleiste sichtbar.
-- **Komfort:** Startmenü (4 Start-Herkünfte, Fortsetzen inkl. **Speichern/Laden mitten im Kampf**, Kartensammlung, Regeln & Mechaniken, Einstellungen, Credits), Deck-Editor zwischen Kämpfen (Entfernen, Aufwerten, Kostenkurve), lesbares Kampf-HUD mit Phasenleiste und Schlüsselwort-Tooltips.
+- **Komfort:** Startmenü (4 Start-Herkünfte, Fortsetzen inkl. **Speichern/Laden mitten im Kampf**, Kartensammlung, Regeln & Mechaniken, Einstellungen, Credits), Deck-Editor zwischen Kämpfen (Entfernen, Kostenkurve), Aufwerten nur beim Schmied, lesbares Kampf-HUD mit Phasenleiste und Schlüsselwort-Tooltips.
 
 ## Aufbau
 

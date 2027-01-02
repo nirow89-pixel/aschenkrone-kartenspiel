@@ -398,7 +398,7 @@ async function playFullRunInBrowser(page, originId, takeShots) {
     await page.waitForTimeout(150);
 
     // Schlüsselwort-Tooltip
-    const pill = page.locator('.pv .kwpill, .cb-side .kwpill').first();
+    const pill = page.locator('.pv .kwinline, .pv .kwpill, .cb-side .kwpill').first();
     await pill.scrollIntoViewIfNeeded();
     const pb = await pill.boundingBox();
     if (cfg.touch) await page.touchscreen.tap(pb.x + pb.width / 2, pb.y + pb.height / 2);
@@ -695,4 +695,117 @@ async function playFullRunInBrowser(page, originId, takeShots) {
   await b.close();
   assert.deepStrictEqual(errs, [], 'Konsolenfehler im Reihen-/Layout-Test');
   console.log('Reihen-E2E OK: Vorder-/Hinterreihe, freie Ausrüstung, 5 Viewport-Größen ohne Seiten-Scrollen (0 Konsolenfehler).');
+})().catch(e => { console.error(e); process.exit(1); });
+
+/* ---- BP-9: Händler, Schlüsselwörter im Kartentext, Aufwerten nur beim Schmied ---- */
+(async () => {
+  const assert = require('assert');
+  const b = await chromium.launch({ executablePath: '/usr/bin/google-chrome' });
+  const errs = [];
+  for (const vp of [{ width: 1920, height: 1080 }, { width: 412, height: 915 }]) {
+    const page = await b.newPage({ viewport: vp, hasTouch: vp.width < 500 });
+    page.on('console', m => { if (m.type() === 'error') errs.push(m.text()); });
+    page.on('pageerror', e => errs.push(e.message));
+    await page.goto('file://' + path.join(ROOT, 'index.html'));
+    await page.click('[data-act="origin"][data-id="nebelwanderer"]');
+    await page.click('[data-act="start"]');
+    await page.evaluate(() => {
+      const r = AKAPP.run;
+      r.gold = 20;
+      r.shops.maera = [
+        { id: 'dorian', sold: false }, { id: 'harn', sold: false }, { id: 'reisender', sold: false }
+      ];
+      r.deck.push({ uid: 'shopd', id: 'dorian', lvl: 0 }, { uid: 'shopd2', id: 'schildwache', lvl: 0 });
+      AKAPP.ui.shopId = 'maera'; AKAPP.ui.sel = { kind: 'ware', idx: 0 };
+      AKAPP.screen = 'shop'; AKAPP.render();
+    });
+    await waitImgs(page);
+    const tabs = await page.locator('.shop-tab').allTextContents();
+    assert(tabs[0].includes('Maeras Schenke'), 'Tab Maeras Schenke fehlt');
+    assert(tabs[1].includes('Brannas Schmiede') && tabs[1].includes('noch gesperrt – schalte den Pin auf der Karte frei'), 'Gesperrter Schmied-Tab falsch: ' + tabs[1]);
+    assert(await page.locator('.shop-tab[data-shop="branna"]').isDisabled());
+    assert.strictEqual(await page.locator('.shop-tab[data-shop="branna"] .shop-lock svg').count(), 1);
+    assert.strictEqual(await page.locator('.ware.affordable [data-act="selware"]').count(), 2);
+    assert.strictEqual(await page.locator('.ware.unaffordable [data-act="selware"]').count(), 1);
+
+    async function checkCard(sel) {
+      const res = await page.evaluate(sel => {
+        const c = document.querySelector(sel);
+        if (!c) return ['fehlt: ' + sel];
+        const bad = [];
+        const cr = c.getBoundingClientRect();
+        if (c.querySelector('.kwrow')) bad.push('zusätzliche Schlüsselwort-Chips');
+        ['.txt', '.flav'].forEach(s => {
+          const e = c.querySelector(s); if (!e) return;
+          const a = e.getBoundingClientRect(); if (!a.width || !a.height) return;
+          if (a.bottom > cr.bottom + 1) bad.push(s + ' außerhalb der Karte');
+          c.querySelectorAll('.pl').forEach(p => {
+            const d = p.getBoundingClientRect();
+            if (!d.width || !d.height) return;
+            if (Math.min(a.right, d.right) - Math.max(a.left, d.left) > 1 &&
+                Math.min(a.bottom, d.bottom) - Math.max(a.top, d.top) > 1) bad.push(s + ' überdeckt Werte');
+          });
+        });
+        const bold = [...c.querySelectorAll('strong.kwb')];
+        if (!bold.some(e => e.textContent === 'Vorgriff' && Number(getComputedStyle(e).fontWeight) >= 700)) bad.push('Vorgriff nicht fett');
+        return bad;
+      }, sel);
+      assert.deepStrictEqual(res, [], vp.width + ': ' + sel);
+    }
+
+    await checkCard('.sdcard .card.lg');
+    await checkCard('.ware .card.sm');
+    await checkCard('.shopdeck [data-uid="shopd"]');
+    const flow = await page.evaluate(() => {
+      const r = s => document.querySelector(s).getBoundingClientRect();
+      const c = r('.sdetail .sdcard .card'), p = r('.sdetail .sdprice'), buy = r('.sdetail [data-act="buy"]');
+      return { ordered: c.bottom <= p.top + 1 && p.bottom <= buy.top + 1, overflow: document.documentElement.scrollWidth > innerWidth };
+    });
+    assert(flow.ordered, vp.width + ': Reihenfolge Karte, Preis, Kaufen falsch');
+    assert(!flow.overflow, vp.width + ': Händler läuft horizontal über');
+
+    const kw = page.locator('.sdcard .kwinline[data-kw="vorgriff"]');
+    if (vp.width < 500) await kw.tap(); else await kw.hover();
+    assert(/Vorgriff/.test(await page.locator('#kwtip').textContent()), 'Tooltip am Schlüsselwort fehlt');
+    assert(await page.locator('#kwtip').isVisible(), 'Tooltip am Schlüsselwort nicht sichtbar');
+
+    await page.evaluate(() => { AKAPP.ui.sel = { kind: 'deck', uid: 'shopd' }; AKAPP.render(); });
+    assert.strictEqual(await page.locator('[data-act="upgrade"]').count(), 0, 'Maera bietet Aufwerten an');
+
+    await page.evaluate(() => { AKAPP.ui.deckSel = 'shopd'; AKAPP.screen = 'deck'; AKAPP.render(); });
+    await checkCard('.de-side .card.lg');
+    await checkCard('.de-grid [data-uid="shopd"]');
+    assert.strictEqual(await page.locator('[data-act="deupgrade"], [data-act="upgrade"]').count(), 0, 'Deck-Editor bietet Aufwerten an');
+
+    await page.evaluate(() => { AKAPP.run.reward = ['dorian']; AKAPP.screen = 'reward'; AKAPP.render(); });
+    await checkCard('.rew-col .card.lg');
+
+    await page.evaluate(() => {
+      AKAPP.run.reward = null; AKAPP.run.step = 3; AKAPP.run.gold = 100;
+      AKAPP.screen = 'shop'; AKAPP.ui.sel = null; AKAPP.render();
+    });
+    await page.click('.shop-tab[data-shop="branna"]');
+    await page.click('.shopdeck [data-uid="shopd"]');
+    await checkCard('.sdcard .card.lg');
+    await page.click('[data-act="upgrade"]');
+    assert.deepStrictEqual(await page.evaluate(() => [AKAPP.run.gold, AKAPP.run.deck.find(c => c.uid === 'shopd').lvl]), [56, 1]);
+    await page.click('.shopdeck [data-uid="shopd2"]');
+    assert.match(await page.locator('[data-act="upgrade"]').textContent(), /25/);
+
+    await page.evaluate(() => {
+      AKAPP.run.step = 1; AKAPP.startCombat();
+      const st = AKAPP.combat.state;
+      st.p.board = [{ uid: 'cf', id: 'dorian', lvl: 0, dmg: 0, fresh: false, row: 'front' }];
+      st.p.hand = [{ uid: 'ch', id: 'dorian', lvl: 0 }];
+      AKAPP.combat.pvUid = 'cf';
+      AKAPP.render();
+    });
+    await checkCard('#hand [data-uid="ch"]');
+    await checkCard('.field.p [data-uid="cf"]');
+    await checkCard('.pv .card.lg');
+    await page.close();
+  }
+  await b.close();
+  assert.deepStrictEqual(errs, [], 'Konsolenfehler im Händler-Test');
+  console.log('Händler-E2E OK: Layout, Sperren, Preisstatus, fette Schlüsselwörter, Aufwerten nur beim Schmied (1920 & 412, 0 Konsolenfehler).');
 })().catch(e => { console.error(e); process.exit(1); });

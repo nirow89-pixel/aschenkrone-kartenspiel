@@ -74,7 +74,9 @@
   /* ---------- Karten- & Ornament-Helfer ---------- */
   var CORNER_SVG = '<svg class="orn tl" viewBox="0 0 28 28" aria-hidden="true"><path d="M1 26 V5 L5 1 H26" fill="none" stroke="currentColor" stroke-width="1.3"/><path d="M5 20 V7 L7 5 H20" fill="none" stroke="currentColor" stroke-width=".7" opacity=".6"/><path d="M6 6 L10 6 L6 10 Z" fill="currentColor" opacity=".85"/></svg>';
   var ITEM_ART = /^(eq_|aschenklinge$|aschenschild$|glutphiole$|kronenring$|nebeltrank$|waldphiole$|brot$|wein$|muenze$|schriftrolle$)/;
-  var ORN4 = '<span class="ornw">' + CORNER_SVG + CORNER_SVG.replace('tl', 'tr') + CORNER_SVG.replace('tl', 'bl') + CORNER_SVG.replace('tl', 'br') + '</span>';
+  var ORN4 = ['tl', 'tr', 'bl', 'br'].map(function (c) {
+    return '<span class="ornw ' + c + '" aria-hidden="true">' + CORNER_SVG.replace('tl', c) + '</span>';
+  }).join('');
 
   var TICO = {
     person: '<svg viewBox="0 0 16 16"><circle cx="8" cy="5" r="3"/><path d="M3 14c0-3 2.2-4.5 5-4.5s5 1.5 5 4.5z"/></svg>',
@@ -95,6 +97,29 @@
       var tip = info ? info.desc : '';
       return '<span class="kwpill" data-kw="' + esc(k) + '" data-tip="' + esc(tip) + '">' + esc(lbl) + '</span>';
     }).join('') + '</div>';
+  }
+
+  var KW_LOOKUP = {}, KW_NAMES = [];
+  Object.keys(D.KEYWORDS).forEach(function (k) {
+    var n = D.KEYWORDS[k].name;
+    KW_LOOKUP[n] = k; KW_NAMES.push(n);
+  });
+  KW_NAMES.sort(function (a, b) { return b.length - a.length; });
+  var KW_RE = new RegExp('(^|[^A-Za-zÀ-ÖØ-öø-ÿ0-9_])(' + KW_NAMES.join('|') + ')(?=$|[^A-Za-zÀ-ÖØ-öø-ÿ0-9_])', 'g');
+
+  // Schlüsselwörter im Kartentext fett; in der Großansicht mit Tooltip
+  function kwText(text, lg) {
+    text = String(text == null ? '' : text);
+    var out = '', last = 0, m;
+    KW_RE.lastIndex = 0;
+    while ((m = KW_RE.exec(text))) {
+      var word = m[2], start = m.index + m[1].length, k = KW_LOOKUP[word];
+      out += esc(text.slice(last, start));
+      if (lg) out += '<strong class="kwb kwinline" data-kw="' + esc(k) + '" data-tip="' + esc(D.KEYWORDS[k].desc) + '">' + esc(word) + '</strong>';
+      else out += '<strong class="kwb">' + esc(word) + '</strong>';
+      last = start + word.length;
+    }
+    return out + esc(text.slice(last));
   }
 
   function card(inst, opts) {
@@ -133,9 +158,22 @@
     if (sz === 'md' || sz === 'lg') {
       var subTxt = b.sub ? ' · ' + (SUBLABEL[E.subOf(inst)] || E.subOf(inst)) : '';
       h += '<div class="typ"><span class="ti">' + (TICO[b.type] || '') + '</span> ' + (TLABEL[b.type] || b.type) + subTxt + ' · ' + f.name + (E.speedLabel(inst) ? ' · <span class="spd spd-' + (E.isFast(inst) ? 'fast' : 'slow') + '" data-kw="' + (E.isFast(inst) ? 'schnellzauber' : 'grosszauber') + '">' + E.speedLabel(inst) + '</span>' : '') + '</div>';
-      h += '<div class="txt">' + esc(E.text(inst)) + '</div>';
+      var bodyText = E.text(inst);
+      var bodyHtml = kwText(bodyText, sz === 'lg');
+      if (sz === 'lg') {
+        // Verliehene oder nicht ausdrücklich genannte Schlüsselwörter als Text ergänzen
+        var extraKws = kws.filter(function (k) {
+          var info = D.KEYWORDS[k];
+          return info && bodyHtml.indexOf('data-kw="' + k + '"') < 0;
+        });
+        if (extraKws.length) {
+          bodyHtml += (bodyHtml ? ' ' : '') + extraKws.map(function (k) {
+            return '<strong class="kwb kwinline" data-kw="' + esc(k) + '" data-tip="' + esc(D.KEYWORDS[k].desc) + '">' + esc(D.KEYWORDS[k].name) + '</strong>.';
+          }).join(' ');
+        }
+      }
+      h += '<div class="txt"><span class="txt-inner">' + bodyHtml + '</span></div>';
       if (sz === 'lg' && b.flavor) h += '<div class="flav">' + esc(b.flavor) + '</div>';
-      if (sz === 'lg' && kws.length) h += kwBadgeHtml(kws);
       if (sz === 'lg' && eqs.length) {
         h += '<div class="eqlist">Ausrüstung: ' + eqs.map(function (e) { return esc(C[e.id].name); }).join(', ') + '</div>';
       }
@@ -143,7 +181,9 @@
       var kwLine = kws.slice(0, 2).map(function (k) { return D.KEYWORDS[k] ? D.KEYWORDS[k].name : k; }).join(' · ');
       if (b.type === 'ausruestung') kwLine = 'Ausr. ' + b.eqCost + ' · +' + s.eqAtk + '/+' + s.eqDef;
       if (E.speedLabel(inst)) h += '<div class="kwline spd spd-' + (E.isFast(inst) ? 'fast' : 'slow') + '" data-kw="' + (E.isFast(inst) ? 'schnellzauber' : 'grosszauber') + '">' + (E.isFast(inst) ? '⚡ Schnell' : '◆ Groß') + '</div>';
-      else if (kwLine) h += '<div class="kwline">' + esc(kwLine) + '</div>';
+      else if (kwLine) h += '<div class="kwline">' + kwText(kwLine, false) + '</div>';
+    } else if (sz === 'xs' && kws.length) {
+      h += '<div class="kwline">' + kwText(kws.slice(0, 2).map(function (k) { return D.KEYWORDS[k] ? D.KEYWORDS[k].name : k; }).join(' · '), false) + '</div>';
     }
 
     var rars = '';
@@ -416,50 +456,66 @@
     return h;
   }
 
-  /* ---------- Händler (Maera & Branna, kompakt) ---------- */
+  /* ---------- Händler (Maera & Branna) ---------- */
   function sShop() {
-    var r = App.run, shopId = App.ui.shopId || 'maera', sc = D.SHOPS[shopId] || D.SHOPS.maera;
+    var r = App.run, shopId = App.ui.shopId || 'maera';
+    if (!D.SHOPS[shopId]) shopId = 'maera';
+    var sc = D.SHOPS[shopId];
     var wares = r.shops[shopId] || [];
     var stand = E.standing(r.deck, hero().facs);
-    var h = '<div class="shopbar"><img src="' + img(sc.art) + '" alt=""><div><h2>' + esc(sc.name) + '</h2><p class="muted">' + esc(sc.quote) + '</p></div>';
-    h += '<div class="shop-switch"><button class="btn' + (shopId === 'maera' ? ' primary' : '') + '" data-act="goshop" data-shop="maera">Maera</button>';
-    h += '<button class="btn' + (shopId === 'branna' ? ' primary' : '') + '" data-act="goshop" data-shop="branna"' + (r.step < 3 ? ' disabled' : '') + '>Branna</button></div>';
-    h += '<div class="gold">Gold <b>' + r.gold + '</b></div></div>';
-
-    h += '<div class="shop3">';
+    var h = '<section class="shopwindow" aria-label="' + esc(sc.name) + '"><div class="bf-frame shop-frame" aria-hidden="true">' + cornerSvg('tl') + cornerSvg('tr') + cornerSvg('bl') + cornerSvg('br') + '</div>';
+    h += '<header class="shopbar"><img class="shop-portrait" src="' + img(sc.art) + '" alt="' + esc(sc.keeper || sc.name) + '"><div class="shop-intro">';
+    h += '<div class="shop-kicker">' + esc(sc.keeper ? sc.keeper + ' · ' : '') + esc(sc.sub || '') + '</div><h1>' + esc(sc.name) + '</h1>';
+    h += '<p class="shop-greeting">' + esc(sc.greeting || sc.quote || '') + '</p></div>';
+    h += '<div class="gold">Gold <b>' + r.gold + '</b></div></header>';
+    h += '<nav class="shop-switch" aria-label="Händler wählen">';
+    Object.keys(D.SHOPS).forEach(function (id) {
+      var sh = D.SHOPS[id], locked = Gm.shopLocked(r, id), active = shopId === id;
+      h += '<button class="btn shop-tab' + (active ? ' primary active' : '') + (locked ? ' locked' : '') + '" data-act="goshop" data-shop="' + esc(id) + '"' + (active ? ' aria-current="page"' : '') + (locked ? ' disabled' : '') + '>';
+      if (locked) h += '<span class="shop-lock" aria-hidden="true">' + ICON.lock + '</span>';
+      h += '<span class="shop-tab-text"><b>' + esc(sh.name) + '</b>' + (locked ? '<small>noch gesperrt – schalte den Pin auf der Karte frei</small>' : (sh.smith ? '<small>Handel &amp; Aufwerten</small>' : '<small>Handel</small>')) + '</span></button>';
+    });
+    h += '</nav><div class="shop3">';
     // Spalte 1: Ware
-    h += '<div class="panel shopware">' + '<h2>Angebot</h2><div class="ware-grid">';
+    h += '<div class="panel shopware">' + '<h2>Angebot</h2><div class="shop-legend"><span class="affordable">Bezahlbar</span><span class="unaffordable">Zu wenig Gold</span></div><div class="ware-grid">';
     wares.forEach(function (w, i) {
       if (w.sold) { h += '<div class="ware sold"><span class="muted">Verkauft</span></div>'; return; }
       var sel = App.ui.sel && App.ui.sel.kind === 'ware' && App.ui.sel.idx === i;
-      h += '<div class="ware">' + card({ uid: 'w' + i, id: w.id, lvl: 0 }, { size: 'sm', taxed: E.taxed(w.id, stand), cls: sel ? 'sel' : '', attrs: 'data-act="selware" data-i="' + i + '"' });
-      h += '<div class="wprice">' + Gm.price(w.id) + ' Gold</div></div>';
+      var price = Gm.price(w.id), can = r.gold >= price;
+      h += '<div class="ware ' + (can ? 'affordable' : 'unaffordable') + (sel ? ' selected' : '') + '">' + card({ uid: 'w' + i, id: w.id, lvl: 0 }, { size: 'sm', taxed: E.taxed(w.id, stand), cls: sel ? 'sel' : '', attrs: 'role="button" tabindex="0" data-act="selware" data-i="' + i + '"' });
+      h += '<div class="wprice"><i class="coin" aria-hidden="true"></i><b>' + price + ' Gold</b></div>';
+      h += '<div class="wstate">' + (can ? 'Bezahlbar' : 'Es fehlen ' + (price - r.gold) + ' Gold') + '</div></div>';
     });
     h += '</div></div>';
 
-    // Spalte 2: Großansicht & Aktion
+    // Spalte 2: Karte → Preis → Aktion
     h += '<div class="panel shopmid">' + '<h2>Auswahl</h2><div class="sdetail">';
     if (App.ui.sel && App.ui.sel.kind === 'ware') {
       var w = wares[App.ui.sel.idx];
       if (w && !w.sold) {
-        var instW = { uid: 'pv', id: w.id, lvl: 0 };
+        var instW = { uid: 'pv', id: w.id, lvl: 0 }, wp = Gm.price(w.id);
         h += '<div class="sdcard">' + card(instW, { size: 'lg', taxed: E.taxed(w.id, stand) }) + '</div>';
-        h += '<div class="sdprice"><span>Kaufpreis</span><b>' + Gm.price(w.id) + ' Gold</b></div>';
-        h += '<div class="btn-row"><button class="btn primary" data-act="buy" data-i="' + App.ui.sel.idx + '"' + (r.gold < Gm.price(w.id) ? ' disabled' : '') + '>Kaufen</button></div>';
+        h += '<div class="sdprice' + (r.gold < wp ? ' insufficient' : '') + '"><span>Kaufpreis</span><b>' + wp + ' Gold</b></div>';
+        h += '<div class="btn-row"><button class="btn primary" data-act="buy" data-i="' + App.ui.sel.idx + '"' + (r.gold < wp ? ' disabled' : '') + '>Kaufen</button></div>';
       }
     } else if (App.ui.sel && App.ui.sel.kind === 'deck') {
       var instD = r.deck.filter(function (c) { return c.uid === App.ui.sel.uid; })[0];
       if (instD) {
-        var upC = Gm.upCost(instD), sellP = Gm.sellPrice(instD);
+        var upC = Gm.upCost(instD, r), sellP = Gm.sellPrice(instD);
         h += '<div class="sdcard">' + card(instD, { size: 'lg', taxed: E.taxed(instD.id, stand) }) + '</div>';
+        if (sc.smith) {
+          if (!instD.lvl) {
+            h += '<div class="sdprice' + (r.gold < upC ? ' insufficient' : '') + '"><span>Aufwerten</span><b>' + upC + ' Gold</b></div>';
+            h += '<div class="btn-row"><button class="btn primary" data-act="upgrade" data-uid="' + instD.uid + '"' + (r.gold < upC ? ' disabled' : '') + '>Aufwerten (' + upC + ' G)</button></div>';
+          } else h += '<div class="shop-note">★ Diese Karte ist bereits aufgewertet.</div>';
+        } else if (!instD.lvl) {
+          h += '<div class="shop-note">Aufwerten ist nur bei einem Schmied möglich, zum Beispiel in Brannas Schmiede.</div>';
+        }
         h += '<div class="sdprice"><span>Verkauf</span><b>+' + sellP + ' Gold</b></div>';
-        if (!instD.lvl) h += '<div class="sdprice"><span>Aufwerten</span><b>' + upC + ' Gold</b></div>';
-        h += '<div class="btn-row">';
-        if (!instD.lvl) h += '<button class="btn primary" data-act="upgrade" data-uid="' + instD.uid + '"' + (r.gold < upC ? ' disabled' : '') + '>Aufwerten (' + upC + ' G)</button>';
-        h += '<button class="btn" data-act="sell" data-uid="' + instD.uid + '"' + (r.deck.length <= 20 ? ' disabled' : '') + '>Verkaufen (+' + sellP + ' G)</button></div>';
+        h += '<div class="btn-row"><button class="btn" data-act="sell" data-uid="' + instD.uid + '"' + (r.deck.length <= 20 ? ' disabled' : '') + '>Verkaufen (+' + sellP + ' G)</button></div>';
       }
     } else {
-      h += '<div class="sdempty"><p>Wählt links eine Ware zum Kaufen oder rechts eine eigene Karte zum Aufwerten oder Verkaufen.</p></div>';
+      h += '<div class="sdempty"><span class="sdempty-orn" aria-hidden="true">◇</span><p>Wählt eine Ware zum Kaufen oder eine eigene Karte zum ' + (sc.smith ? 'Aufwerten oder Verkaufen' : 'Verkaufen') + '.</p></div>';
     }
     if (App.ui.msg) h += '<div class="msgline" style="margin-top:8px">' + esc(App.ui.msg) + '</div>';
     h += '</div></div>';
@@ -473,7 +529,7 @@
       h += card(g.inst, { size: 'xs', count: g.count, taxed: E.taxed(g.inst.id, stand), cls: sel ? 'sel' : '', attrs: 'data-act="seldeck" data-uid="' + g.inst.uid + '"' });
     });
     h += '</div></div></div>';
-    h += '<div class="btn-row" style="justify-content:flex-end;margin-top:10px"><button class="btn primary" data-act="nav" data-to="map">Zurück zur Hauptkarte</button></div>';
+    h += '<div class="btn-row shop-footer"><button class="btn" data-act="nav" data-to="map">Zurück zur Hauptkarte</button></div></section>';
     return h;
   }
 
@@ -526,11 +582,9 @@
     h += '<div class="panel de-side">' + '<h2>Karten-Detail</h2>';
     var selC = r.deck.filter(function (c) { return c.uid === App.ui.deckSel; })[0] || (grouped[0] && grouped[0].inst);
     if (selC) {
-      var upC = Gm.upCost(selC);
       h += '<div class="sdcard">' + card(selC, { size: 'lg', taxed: E.taxed(selC.id, stand) }) + '</div>';
       h += '<div class="btn-row" style="margin-top:10px;justify-content:center">';
-      if (!selC.lvl) h += '<button class="btn primary" data-act="deupgrade" data-uid="' + selC.uid + '"' + (r.gold < upC ? ' disabled' : '') + '>Aufwerten (' + upC + ' Gold)</button>';
-      else h += '<span class="muted">★ Aufgewertet</span>';
+      if (selC.lvl) h += '<span class="muted">★ Aufgewertet</span>';
       h += '<button class="btn" data-act="deremove" data-uid="' + selC.uid + '"' + (r.deck.length <= 20 ? ' disabled' : '') + '>Aus Deck entfernen</button>';
       h += '</div>';
     }
@@ -1075,6 +1129,7 @@
         inner += '<h3>Ausrüstung</h3><p>Ausrüstung wird zuerst ausgelegt und dann gegen ihre <i>Ausrüsten</i>-Kosten an ein eigenes Wesen angelegt (oder für dieselben Kosten umgerüstet). Fällt der Träger, fällt die Ausrüstung ab und bleibt frei liegen.</p>';
         inner += '<p>Freie Ausrüstung liegt als eigene Karte am unteren Rand eures Feldes (beim Gegner am oberen Rand). Ein Klick darauf öffnet die Großansicht.</p>';
         inner += '<h3>Vorderreihe & Hinterreihe</h3><p>Beide Seiten haben eine <b>Vorderreihe</b> (zur Mitte) und eine <b>Hinterreihe</b>. Zieht ein Wesen auf die gewünschte Reihe oder tippt erst die Karte und dann die Reihe an. Doppelklick und „Ausspielen“ setzen es standardmäßig in die Vorderreihe. <b>Vorderreihe:</b> Wesen können angreifen und blocken. <b>Hinterreihe:</b> Wesen können nicht blocken und nur mit <b>Fernsicht</b> oder <b>Fernkampf</b> angreifen. Solange eine eigene Vorderreihe besteht, sind Wesen hinten kein Kampfziel und nehmen keinen Schaden durch ungeblockte Angriffe. Direkte Zauber treffen sie weiterhin, außer bei <b>Bannfest</b>; Unterstützungseffekte wirken in beiden Reihen. <b>Reihenwechsel:</b> Einmal pro Zug und Wesen, kostenlos in der eigenen Hauptphase – Wesen in die andere Reihe ziehen oder antippen und den Wechsel-Button nutzen. Nach einem Wechsel kann dieses Wesen in diesem Zug nicht mehr angreifen.</p>';
+        inner += '<h3>Aufwerten</h3><p>Karten lassen sich nur bei einem Schmied aufwerten, derzeit in <b>Brannas Schmiede</b>. Jede Karte kann einmal aufgewertet werden. Die erste Aufwertung kostet je nach Seltenheit 20, 30, 44 oder 60 Gold; für jede weitere Aufwertung im selben Lauf kommen jeweils 5 Gold hinzu.</p>';
         inner += '<h3>Kartentypen & Zeitregeln</h3><p><b>Wesen</b>, <b>große Zauber</b> (Zeichen, Banne, Ausrüstung samt Anlegen) sind nur im eigenen Zug in einer <b>Hauptphase</b> spielbar. <b>Schnelle Zauber</b> (Gerüchte) dürft ihr jederzeit spielen, auch im gegnerischen Zug. Phasen beendet ihr selbst mit <b>Phase beenden</b>: Hauptphase → Angriff → zweite Hauptphase → Zug beenden. Im Gegnerzug hält das Spiel nach gegnerischen Karten, nach der Angreifer-Erklärung und nach dem Blocken vor dem Kampfschaden mit <b>Reagieren? / Weiter</b> an, wenn ihr einen spielbaren schnellen Zauber habt.</p>';
       } else if (tab === 'facs') {
         inner += '<h3>Die 7 Hauptfraktionen & ihre Mechaniken</h3><div class="fac-list">';
@@ -1612,7 +1667,9 @@
     }
     if (act === 'region') { App.ui.region = t.dataset.id; render(); return; }
     if (act === 'pin') { App.ui.pin = t.dataset.id; render(); return; }
-    if (act === 'goshop') { App.ui.shopId = t.dataset.shop || 'maera'; App.ui.sel = null; App.ui.msg = ''; App.screen = 'shop'; render(); return; }
+    if (act === 'goshop') {
+      if (Gm.shopLocked(App.run, t.dataset.shop || 'maera')) return;
+      App.ui.shopId = t.dataset.shop || 'maera'; App.ui.sel = null; App.ui.msg = ''; App.screen = 'shop'; render(); return; }
     if (act === 'goevent') { App.ui.eventId = t.dataset.ev; App.screen = 'event'; render(); return; }
     if (act === 'gofight') { startCombat(); return; }
 
@@ -1621,12 +1678,11 @@
     if (act === 'seldeck') { App.ui.sel = { kind: 'deck', uid: t.dataset.uid }; App.ui.msg = ''; render(); return; }
     if (act === 'buy') { var rb = Gm.buy(App.run, App.ui.shopId || 'maera', +t.dataset.i); App.ui.msg = rb.ok ? 'Gekauft!' : rb.why; if (rb.ok) App.ui.sel = null; render(); return; }
     if (act === 'sell') { var rs = Gm.sell(App.run, t.dataset.uid); App.ui.msg = rs.ok ? 'Verkauft (+' + rs.price + ' Gold).' : rs.why; if (rs.ok) App.ui.sel = null; render(); return; }
-    if (act === 'upgrade') { var ru = Gm.upgrade(App.run, t.dataset.uid); App.ui.msg = ru.ok ? 'Aufgewertet!' : ru.why; render(); return; }
+    if (act === 'upgrade') { var ru = Gm.upgrade(App.run, t.dataset.uid, App.screen === 'shop' ? (App.ui.shopId || 'maera') : null); App.ui.msg = ru.ok ? 'Aufgewertet!' : ru.why; render(); return; }
 
     // Deck-Editor
     if (act === 'dfilter') { App.ui.deckFilter = t.dataset.f; render(); return; }
     if (act === 'desel') { App.ui.deckSel = t.dataset.uid; App.ui.msg = ''; render(); return; }
-    if (act === 'deupgrade') { var rdu = Gm.upgrade(App.run, t.dataset.uid); App.ui.msg = rdu.ok ? 'Karte aufgewertet!' : rdu.why; render(); return; }
     if (act === 'deremove') { var rdr = Gm.removeCard(App.run, t.dataset.uid); App.ui.msg = rdr.ok ? 'Karte aus dem Deck entfernt.' : rdr.why; if (rdr.ok) App.ui.deckSel = null; render(); return; }
 
     // Ereignis, Belohnung, Pfadende
@@ -1944,10 +2000,10 @@
   document.addEventListener('pointerdown', function (ev) { kwTouchAt = Date.now(); }, true);
   /* .cf der Karte liegt über dem Inhalt (pointer-events), daher Treffer über Position bestimmen */
   function kwPillAt(ev) {
-    if (ev.target.closest && ev.target.closest('.kwpill, .spd[data-kw]')) return ev.target.closest('.kwpill, .spd[data-kw]');
+    if (ev.target.closest && ev.target.closest('.kwpill, .kwinline, .spd[data-kw]')) return ev.target.closest('.kwpill, .kwinline, .spd[data-kw]');
     var cardEl = ev.target.closest && ev.target.closest('.card');
     if (!cardEl || ev.clientX == null) return null;
-    var pills = cardEl.querySelectorAll('.kwpill, .spd[data-kw]');
+    var pills = cardEl.querySelectorAll('.kwpill, .kwinline, .spd[data-kw]');
     for (var i = 0; i < pills.length; i++) {
       var r = pills[i].getBoundingClientRect();
       if (ev.clientX >= r.left && ev.clientX <= r.right && ev.clientY >= r.top && ev.clientY <= r.bottom) return pills[i];

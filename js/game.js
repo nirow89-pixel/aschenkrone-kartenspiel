@@ -61,7 +61,16 @@
 
   Gm.price = function (id) { return D.PRICE[C[id].rar] || 9; };
   Gm.sellPrice = function (inst) { return Math.max(1, Math.floor(Gm.price(inst.id) / 2)) + (inst.lvl ? 2 : 0); };
-  Gm.upCost = function (inst) { return D.UPCOST[C[inst.id].rar] || 10; };
+  Gm.shopLocked = function (run, shopId) {
+    var s = D.SHOPS[shopId];
+    return !s || (s.unlockStep != null && run.step < s.unlockStep);
+  };
+  Gm.upgradeCount = function (run) {
+    if (!run) return 0;
+    if (run.upgrades != null) return run.upgrades;
+    return run.deck.filter(function (c) { return !!c.lvl; }).length; // ältere Spielstände
+  };
+  Gm.upCost = function (inst, run) { return (D.UPCOST[C[inst.id].rar] || 28) + Gm.upgradeCount(run) * D.UPSTEP; };
 
   Gm.buy = function (run, shopId, idx) {
     var arr = run.shops[shopId];
@@ -83,11 +92,15 @@
     run.deck.splice(i, 1); return { ok: true };
   };
 
-  Gm.upgrade = function (run, uid) {
+  Gm.upgrade = function (run, uid, shopId) {
+    var s = D.SHOPS[shopId];
+    if (!s || !s.smith) return { ok: false, why: 'Aufwerten ist nur bei einem Schmied möglich (Brannas Schmiede).' };
+    if (Gm.shopLocked(run, shopId)) return { ok: false, why: 'Diese Schmiede ist noch gesperrt.' };
     var c = run.deck.filter(function (x) { return x.uid === uid; })[0]; if (!c) return { ok: false, why: 'Unbekannte Karte.' };
     if (c.lvl) return { ok: false, why: 'Schon aufgewertet.' };
-    var p = Gm.upCost(c); if (run.gold < p) return { ok: false, why: 'Zu wenig Gold.' };
-    run.gold -= p; c.lvl = 1; return { ok: true, price: p };
+    var p = Gm.upCost(c, run); if (run.gold < p) return { ok: false, why: 'Zu wenig Gold.' };
+    var count = Gm.upgradeCount(run);
+    run.gold -= p; c.lvl = 1; run.upgrades = count + 1; return { ok: true, price: p };
   };
 
   Gm.currentStep = function (run) { return D.STEPS[run.step] || null; };
@@ -181,7 +194,7 @@
         if (bi >= 0) Gm.buy(run, shopId, bi); else break;
       }
       var cand = run.deck.filter(function (c) { return !c.lvl && C[c.id].type === 'person'; }).sort(function (a, b) { return C[b.id].rar - C[a.id].rar; });
-      for (var q = 0; q < cand.length; q++) { if (run.gold >= Gm.upCost(cand[q]) && C[cand[q].id].rar >= 2) Gm.upgrade(run, cand[q].uid); }
+      for (var q = 0; q < cand.length; q++) { if (D.SHOPS[shopId].smith && run.gold >= Gm.upCost(cand[q], run)) Gm.upgrade(run, cand[q].uid, shopId); }
     }
     visitShop('maera');
     while (run.step < D.STEPS.length && !run.result) {

@@ -465,12 +465,12 @@
   /* 2 Händler im Gebiet I */
   var SHOPS = {
     maera: {
-      id: 'maera', name: 'Maeras Schenke', sub: 'Händlerin · Gasse, Nebel & Neutral', art: 'maera',
+      id: 'maera', keeper: 'Maera', greeting: 'Seid willkommen, Reisende. Wärmt euch und seht euch in Ruhe um.', name: 'Maeras Schenke', sub: 'Händlerin · Gasse, Nebel & Neutral', art: 'maera',
       quote: '„Alles hat seinen Preis. Rechnet nach, bevor ihr trinkt.“',
       facs: ['gasse', 'nebel', 'n', 'nekro']
     },
     branna: {
-      id: 'branna', name: 'Brannas Schmiede', sub: 'Schmiedin · Ausrüstung, Stahl, Feuer & Erde', art: 'branna',
+      id: 'branna', keeper: 'Branna', smith: true, unlockStep: 3, greeting: 'Tretet ans Feuer. Ich schärfe eure Karten und biete guten Stahl.', name: 'Brannas Schmiede', sub: 'Schmiedin · Ausrüstung, Stahl, Feuer & Erde', art: 'branna',
       quote: '„Guter Stahl verzeiht keinen Zauderer. Legt an, was euch trägt.“',
       facs: ['soeldner', 'krone', 'rat', 'tempel', 'n'],
       equipBias: true
@@ -492,13 +492,14 @@
   ];
 
   var PRICE  = { 1: 5, 2: 9, 3: 15, 4: 22 };
-  var UPCOST = { 1: 7, 2: 11, 3: 16, 4: 22 };
+  var UPCOST = { 1: 20, 2: 30, 3: 44, 4: 60 };
+  var UPSTEP = 5;
 
   G.AKDATA = {
     FACTIONS: FACTIONS, KEYWORDS: KEYWORDS, LOCATIONS: LOCATIONS,
     VCHAINS: VCHAINS, SBCHAIN: SBCHAIN,
     CARDS: CARDS, HEROES: HEROES, ENEMIES: ENEMIES,
     EVENTS: EVENTS, SHOPS: SHOPS, STEPS: STEPS,
-    PRICE: PRICE, UPCOST: UPCOST, START_GOLD: 20
+    PRICE: PRICE, UPCOST: UPCOST, UPSTEP: UPSTEP, START_GOLD: 20
   };
 })(typeof window !== 'undefined' ? window : global);

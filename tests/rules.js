@@ -318,6 +318,30 @@ ok(bad === 0, '400 Zufallskämpfe ohne NaN/Timeout (bad=' + bad + ')');
   ok(archer && archer.row === 'back', 'KI spielt Bogenschützen in die Hinterreihe');
 })();
 
+// BP-9: Aufwerten nur beim Schmied, Kosten nach Seltenheit und Anzahl
+(function () {
+  var G = global.AKGAME, run = G.newRun('nebelwanderer', 'T', G.newMeta(), 12);
+  var cards = [1, 2, 3, 4, 1].map(function (rar, i) {
+    var id = Object.keys(C).filter(function (x) { return C[x].rar === rar && C[x].pool; })[0];
+    var c = { uid: 'up' + i, id: id, lvl: 0 };
+    run.deck.push(c);
+    return c;
+  });
+  run.gold = 500;
+  ok(!G.upgrade(run, cards[0].uid).ok && !G.upgrade(run, cards[0].uid, 'maera').ok && run.gold === 500, 'Kein Aufwerten außerhalb einer Schmiede');
+  ok(!G.upgrade(run, cards[0].uid, 'branna').ok, 'Kein Aufwerten in gesperrter Schmiede');
+  run.step = 3;
+  ok(cards.slice(0, 4).map(function (c) { return G.upCost(c, run); }).join() === '20,30,44,60', 'Aufwertungskosten nach Seltenheit');
+  var r1 = G.upgrade(run, cards[0].uid, 'branna');
+  ok(r1.ok && r1.price === 20 && run.gold === 480 && cards[0].lvl === 1, 'Schmied wertet Karte auf');
+  ok(!G.upgrade(run, cards[0].uid, 'branna').ok && run.gold === 480, 'Karte nur einmal aufwertbar');
+  ok(G.upCost(cards[4], run) === 25, 'Weitere Aufwertung wird teurer');
+  G.sell(run, cards[0].uid);
+  ok(G.upCost(cards[4], run) === 25, 'Verkauf setzt Aufwertungszuschlag nicht zurück');
+  run.gold = 10;
+  ok(!G.upgrade(run, cards[4].uid, 'branna').ok && !cards[4].lvl && run.gold === 10, 'Aufwerten ohne genug Gold abgelehnt');
+})();
+
 console.log('Regeltests:', pass, 'OK,', fail, 'FAIL');
 if (fail > 0) process.exit(1);
 console.log('ALLE REGELTESTS OK');

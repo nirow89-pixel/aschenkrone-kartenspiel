@@ -55,6 +55,21 @@ Stand: 1. Januar 2027 (umgesetzt in der spielbaren Vollversion).
 - **Reihenwechsel:** Jedes Wesen kann einmal pro Zug in der eigenen Hauptphase kostenlos die Reihe wechseln (in die andere Reihe ziehen oder Wesen antippen und den Wechsel-Button nutzen). Nach dem Wechsel kann dieses Wesen in diesem Zug nicht mehr angreifen.
 - **Gegner-KI:** Stellt Fernkämpfer und schwache Unterstützer bevorzugt in die Hinterreihe und robuste Nahkämpfer nach vorn.
 
+## 3c. Händler & Aufwerten
+
+- **Aufwerten** ist nur bei Schmiede-Händlern möglich (derzeit **Brannas Schmiede**, freigeschaltet nach den ersten beiden Kämpfen). Maeras Schenke und der Deck-Editor bieten kein Aufwerten an. Jede Karte kann einmal aufgewertet werden.
+- Kosten entsprechen etwa dem 2,5- bis 3-Fachen der bisherigen Werte. Jede weitere Aufwertung im selben Lauf kostet **+5 Gold** zusätzlich; der Zähler bleibt auch nach dem Verkauf aufgewerteter Karten erhalten.
+
+| Seltenheit | Bisher | 1. Aufwertung | 2. Aufwertung | 3. Aufwertung |
+|---|---:|---:|---:|---:|
+| 1 (gewöhnlich) | 7 | 20 | 25 | 30 |
+| 2 | 11 | 30 | 35 | 40 |
+| 3 | 16 | 44 | 49 | 54 |
+| 4 (legendär) | 22 | 60 | 65 | 70 |
+
+- **Gold:** 20 Startgold. Alle 8 Kämpfe bringen zusammen 145 Gold, dazu höchstens 26 Gold aus den beiden Ereignissen (insgesamt bis zu 191 Gold ohne Kartenverkauf und Meta-Bonus). Beim Freischalten von Branna: 46 Gold plus das erste Ereignis (0–14 Gold). Kaufpreise der Karten: 5 / 9 / 15 / 22 Gold.
+- **Simulation** (je 100 Läufe pro Startherkunft): durchschnittlich 86,5–106 Gold aus Kämpfen und etwa 10,6–11,5 Gold aus Ereignissen. Der Bot wertet im Schnitt 1,04–1,33 Karten pro Lauf auf (vorher 2,24–2,99). Die Siegquote liegt bei 29–53 % (vorher 32–58 %).
+
 ## 4. Verfall (Stufen 0–4) & Seelenbann
 
 - **Stufe 0 · Mensch:** Gedruckte Karte.
